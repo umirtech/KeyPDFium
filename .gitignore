@@ -1,0 +1,39 @@
+# Gradle / Android
+.gradle/
+build/
+**/build/
+.kotlin/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.iml
+.idea/
+.scratch/
+.DS_Store
+Thumbs.db
+
+# Native build outputs
+*.so
+*.so.*
+*.a
+/out/
+**/src/main/jniLibs/
+/native-libs.zip
+/native-libs.sha256
+/symbols.zip
+
+# Fetched third-party sources
+/third_party/
+
+# Generated release artifacts
+*.apk
+*.aar
+*.zip
+*.sha256
+*.log
+*.hprof
+
+# Local signing material
+*.jks
+*.keystore

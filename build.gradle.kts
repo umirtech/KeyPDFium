@@ -1,0 +1,72 @@
+plugins {
+    id("com.android.library") version "9.4.1"
+    id("maven-publish")
+}
+
+group = "com.github.umirtech"
+// Version tags use the form v1.0.0. JitPack sets VERSION to the tag and the
+// Library Release workflow passes the tag through; strip the leading "v" so
+// Maven/JitPack consumers and CI all use 1.0.0. Local builds can pass
+// -Pversion=v1.0.0 or rely on the snapshot fallback.
+val rawVersion = providers.gradleProperty("version")
+    .orElse(providers.environmentVariable("VERSION"))
+    .getOrElse("0.0.0-SNAPSHOT")
+version = rawVersion.trim().removePrefix("v")
+
+android {
+    namespace = "com.umirtech.keypdfium"
+
+    compileSdk {
+        version = release(36)
+    }
+
+    defaultConfig {
+        minSdk = 25
+        consumerProguardFiles("consumer-rules.pro")
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    publishing {
+        singleVariant("release") {
+            withSourcesJar()
+        }
+    }
+}
+
+afterEvaluate {
+    publishing {
+        publications {
+            create<MavenPublication>("release") {
+                artifactId = "KeyPDFium"
+                from(components["release"])
+                pom {
+                    name.set("KeyPDFium")
+                    description.set("Prebuilt Chromium PDFium native library and JNI bridge for Android.")
+                    url.set("https://github.com/umirtech/KeyPDFium")
+                    licenses {
+                        license {
+                            name.set("The Apache License, Version 2.0")
+                            url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                            distribution.set("repo")
+                        }
+                    }
+                    scm {
+                        url.set("https://github.com/umirtech/KeyPDFium")
+                        connection.set("scm:git:https://github.com/umirtech/KeyPDFium.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/umirtech/KeyPDFium.git")
+                    }
+                }
+            }
+        }
+    }
+}

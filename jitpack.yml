@@ -1,0 +1,13 @@
+# JitPack only packages the AAR from prebuilt native libraries published by
+# the Native Libraries GitHub Actions workflow. Building PDFium source on
+# JitPack is intentionally avoided (the build limit is 15 minutes).
+# JitPack sets VERSION to the requested tag/version (for example v1.0.0 or
+# 1.0.0); the Gradle build strips any leading v and publishes 1.0.0.
+jdk:
+  - openjdk21
+
+before_install:
+  - bash ./native/fetch-native-libs.sh
+
+install:
+  - ./gradlew --no-daemon publishToMavenLocal

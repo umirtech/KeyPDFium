@@ -1,0 +1,167 @@
+name: Validate
+
+on:
+  push:
+    tags:
+      - "v*"
+      - "native-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    name: Validate scripts, licenses, and locks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Validate shell scripts
+        run: |
+          set -euo pipefail
+          for script in native/*.sh; do
+            bash -n "$script"
+          done
+
+      - name: Validate license and notice files
+        run: |
+          set -euo pipefail
+          required=(
+            LICENSE
+            NOTICE
+            THIRD_PARTY_NOTICES.md
+            LICENSES/README.md
+            LICENSES/Apache-2.0.txt
+            LICENSES/PDFium.txt
+            LICENSES/FreeType.txt
+            LICENSES/AGG.txt
+            LICENSES/lcms2.txt
+            LICENSES/OpenJPEG.txt
+            LICENSES/libjpeg-turbo.txt
+            LICENSES/zlib.txt
+            LICENSES/ICU.txt
+            LICENSES/fast_float-MIT.txt
+            LICENSES/Brotli.txt
+            LICENSES/libyuv.txt
+            LICENSES/libyuv-PATENTS.txt
+            LICENSES/HarfBuzz.txt
+            LICENSES/Highway.txt
+            LICENSES/Dragonbox-Apache2-LLVM.txt
+            LICENSES/Dragonbox-Boost.txt
+            LICENSES/cpu_features.txt
+            LICENSES/libpng.txt
+            LICENSES/Chromium.txt
+            LICENSES/libtiff.txt
+            LICENSES/NotoSansCJK-OFL.txt
+            LICENSES/bigint-public-domain.txt
+          )
+          for file in "${required[@]}"; do
+            if [ ! -s "$file" ]; then
+              echo "::error::Missing or empty license file: $file"
+              exit 1
+            fi
+          done
+
+          # Consumer-visible copies in the AAR must stay byte-identical.
+          cmp LICENSE src/main/resources/META-INF/LICENSE-KeyPDFium.txt
+          cmp NOTICE src/main/resources/META-INF/NOTICE-KeyPDFium.txt
+          cmp THIRD_PARTY_NOTICES.md src/main/resources/META-INF/THIRD_PARTY_NOTICES-KeyPDFium.md
+          cmp LICENSES/README.md src/main/resources/META-INF/licenses/README.md
+          for file in LICENSES/*.txt; do
+            cmp "$file" "src/main/resources/META-INF/licenses/$(basename "$file")"
+          done
+          for file in src/main/resources/META-INF/licenses/*.txt; do
+            cmp "$file" "LICENSES/$(basename "$file")"
+          done
+
+      - name: Validate lock files
+        run: |
+          set -euo pipefail
+          entries=0
+          while IFS='|' read -r path url commit; do
+            entries=$((entries + 1))
+            if [[ ! "$path" =~ ^third_party/[a-z0-9._-]+$ ]]; then
+              echo "::error::Invalid source path: $path"
+              exit 1
+            fi
+            if [[ ! "$url" =~ ^https:// ]]; then
+              echo "::error::Invalid source URL for $path: $url"
+              exit 1
+            fi
+            if [[ ! "$commit" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Invalid commit for $path: $commit"
+              exit 1
+            fi
+          done < <(grep -Ev '^[[:space:]]*(#|$)' native/sources.lock)
+          if [ "$entries" -ne 15 ]; then
+            echo "::error::Expected 15 pinned sources, found $entries"
+            exit 1
+          fi
+
+          tools=0
+          while IFS='|' read -r name url revision prebuilt_url prebuilt_sha; do
+            tools=$((tools + 1))
+            if [ "$name" != "gn" ]; then
+              echo "::error::Unexpected host tool: $name"
+              exit 1
+            fi
+            if [[ ! "$url" =~ ^https:// ]]; then
+              echo "::error::Invalid GN source URL: $url"
+              exit 1
+            fi
+            if [[ ! "$revision" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Invalid GN source revision: $revision"
+              exit 1
+            fi
+            if [[ ! "$prebuilt_url" =~ ^https:// ]]; then
+              echo "::error::Invalid GN prebuilt URL: $prebuilt_url"
+              exit 1
+            fi
+            if [[ "$prebuilt_url" != *"git_revision:$revision"* ]]; then
+              echo "::error::GN prebuilt URL does not match source revision $revision"
+              exit 1
+            fi
+            if [[ ! "$prebuilt_sha" =~ ^[0-9a-f]{64}$ ]]; then
+              echo "::error::Invalid GN prebuilt SHA-256: $prebuilt_sha"
+              exit 1
+            fi
+          done < <(grep -Ev '^[[:space:]]*(#|$)' native/tools.lock)
+          if [ "$tools" -ne 1 ]; then
+            echo "::error::Expected 1 pinned host tool, found $tools"
+            exit 1
+          fi
+
+          native_tag="$(sed -e 's/#.*//' -e '/^[[:space:]]*$/d' native/native-libs.lock | head -n1 | tr -d '[:space:]')"
+          if [[ ! "$native_tag" =~ ^native-v[0-9]+$ ]]; then
+            echo "::error::Invalid native release tag: $native_tag"
+            exit 1
+          fi
+          echo "Pinned sources: $entries; host tools: $tools; native bundle: $native_tag"
+
+      - name: Verify pinned prebuilt GN on Linux x86_64
+        run: |
+          set -euo pipefail
+          log="$(mktemp)"
+          trap 'rm -f "$log"' EXIT
+          bash ./native/fetch-tools.sh | tee "$log"
+          grep -q '\[download\] prebuilt gn' "$log"
+          if grep -qE '\[(fetch|build)\] gn source' "$log"; then
+            echo "::error::fetch-tools.sh built GN from source on Linux x86_64"
+            exit 1
+          fi
+          ./out/gn/gn --version
+
+      - name: Validate Gradle wrapper
+        run: |
+          set -euo pipefail
+          test -x gradlew
+          test -s gradle/wrapper/gradle-wrapper.jar
+          test -s gradle/wrapper/gradle-wrapper.properties

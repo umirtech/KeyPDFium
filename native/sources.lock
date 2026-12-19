@@ -1,0 +1,16 @@
+# path|url|commit
+third_party/pdfium|https://pdfium.googlesource.com/pdfium.git|0e1e2a6f7b72d979f6771d922c61c3c52323632a
+third_party/chromium-build|https://chromium.googlesource.com/chromium/src/build.git|0c62137b8623a3fab2c6aa5d7c94f719b3aa31f6
+third_party/freetype2|https://chromium.googlesource.com/chromium/src/third_party/freetype2.git|25167984d2435930f9178e8d9d2ca3bdfa71a4e7
+third_party/libjpeg-turbo|https://chromium.googlesource.com/chromium/deps/libjpeg_turbo.git|640f254ad0fa03f6b1f29f89b7dd9366f2f6e533
+third_party/libpng|https://chromium.googlesource.com/chromium/src/third_party/libpng.git|0179a807421cf96731cdfa10008bba04fda243c1
+third_party/zlib|https://chromium.googlesource.com/chromium/src/third_party/zlib.git|9f9f52c60a14e8e772fb561029ae0a121fef7609
+third_party/cpu_features|https://chromium.googlesource.com/external/github.com/google/cpu_features.git|81d13c49649f0714dd41fb56bb246398b6584085
+third_party/abseil-cpp|https://chromium.googlesource.com/chromium/src/third_party/abseil-cpp.git|56722f9eb6f40fb1a140caffd36e8f1f61b57aaf
+third_party/fast_float|https://chromium.googlesource.com/external/github.com/fastfloat/fast_float.git|42f254836ee416ffcf2f4e6576260003ac33d48c
+third_party/icu|https://chromium.googlesource.com/chromium/deps/icu.git|a0ea93436c528ca316a6e698e483e258839101a5
+third_party/brotli|https://chromium.googlesource.com/chromium/src/third_party/brotli.git|803ac71664ad62af1de39ff55e63ebbe07006fc8
+third_party/dragonbox|https://chromium.googlesource.com/external/github.com/jk-jeon/dragonbox.git|beeeef91cf6fef89a4d4ba5e95d47ca64ccb3a44
+third_party/harfbuzz|https://chromium.googlesource.com/external/github.com/harfbuzz/harfbuzz.git|ff36703b95013ec1d437e6038e1aa7c881275f4e
+third_party/highway|https://chromium.googlesource.com/external/github.com/google/highway.git|2607d3b5b0113992fe84d3848859eae13b3b52c1
+third_party/libyuv|https://chromium.googlesource.com/libyuv/libyuv.git|1e2e3a35993609da1d89ac170b907719d555f4b3

@@ -1,0 +1,6 @@
+KeyPDFium
+Copyright 2026 Umirtech
+
+This product includes software developed by the PDFium Authors and other
+third-party projects. See THIRD_PARTY_NOTICES.md and the LICENSES/
+directory for the complete component list and exact license texts.

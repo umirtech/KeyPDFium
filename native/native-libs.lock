@@ -1,0 +1,5 @@
+# GitHub Release tag containing native-libs.zip and native-libs.sha256.
+# Bump this when the native sources or bridge change, push native-vN, and wait
+# for the Native Libraries workflow to publish the release before tagging a
+# KeyPDFium library version for JitPack.
+native-v2
