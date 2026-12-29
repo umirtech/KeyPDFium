@@ -77,7 +77,13 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
   std::vector<std::vector<FPDF_WCHAR>> texts;
   std::vector<jfloat> coords;
   std::vector<std::string> font_names;
+  std::vector<std::string> font_families;
   std::vector<jint> font_embedded;
+  std::vector<jint> font_flags;
+  std::vector<jint> font_weights;
+  std::vector<jint> font_italic;
+  std::vector<jfloat> font_ascent;
+  std::vector<jfloat> font_descent;
 
   for (int i = 0; i < object_count; ++i) {
     FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, i);
@@ -118,7 +124,13 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
     }
 
     std::string font_name;
+    std::string font_family;
     int embedded = -1;
+    int flags = -1;
+    int weight = -1;
+    int italic_angle = 0;
+    float ascent = 0.0f;
+    float descent = 0.0f;
     FPDF_FONT font = FPDFTextObj_GetFont(obj);
     if (font != nullptr) {
       embedded = FPDFFont_GetIsEmbedded(font);
@@ -129,6 +141,18 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
           font_name.assign(name_buf.data());
         }
       }
+      const size_t family_len = FPDFFont_GetFamilyName(font, nullptr, 0);
+      if (family_len > 1) {
+        std::vector<char> family_buf(family_len, 0);
+        if (FPDFFont_GetFamilyName(font, family_buf.data(), family_len) > 1) {
+          font_family.assign(family_buf.data());
+        }
+      }
+      flags = FPDFFont_GetFlags(font);
+      weight = FPDFFont_GetWeight(font);
+      FPDFFont_GetItalicAngle(font, &italic_angle);
+      FPDFFont_GetAscent(font, 1000.0f, &ascent);
+      FPDFFont_GetDescent(font, 1000.0f, &descent);
     }
 
     indices.push_back(static_cast<jint>(i));
@@ -139,7 +163,13 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
     coords.push_back(bounds.top - bounds.bottom);
     coords.push_back(font_size);
     font_names.push_back(std::move(font_name));
+    font_families.push_back(std::move(font_family));
     font_embedded.push_back(static_cast<jint>(embedded));
+    font_flags.push_back(static_cast<jint>(flags));
+    font_weights.push_back(static_cast<jint>(weight));
+    font_italic.push_back(static_cast<jint>(italic_angle));
+    font_ascent.push_back(static_cast<jfloat>(ascent));
+    font_descent.push_back(static_cast<jfloat>(descent));
   }
 
   if (text_page != nullptr) FPDFText_ClosePage(text_page);
@@ -154,9 +184,17 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
   jobjectArray jtexts = env->NewObjectArray(n, string_cls, nullptr);
   jfloatArray jcoords = env->NewFloatArray(n * 5);
   jobjectArray jfonts = env->NewObjectArray(n, string_cls, nullptr);
+  jobjectArray jfamilies = env->NewObjectArray(n, string_cls, nullptr);
   jintArray jembedded = env->NewIntArray(n);
+  jintArray jflags = env->NewIntArray(n);
+  jintArray jweights = env->NewIntArray(n);
+  jintArray jitalic = env->NewIntArray(n);
+  jfloatArray jascent = env->NewFloatArray(n);
+  jfloatArray jdescent = env->NewFloatArray(n);
   if (jindices == nullptr || jtexts == nullptr || jcoords == nullptr ||
-      jfonts == nullptr || jembedded == nullptr) {
+      jfonts == nullptr || jfamilies == nullptr || jembedded == nullptr ||
+      jflags == nullptr || jweights == nullptr || jitalic == nullptr ||
+      jascent == nullptr || jdescent == nullptr) {
     return nullptr;
   }
 
@@ -164,6 +202,11 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
     env->SetIntArrayRegion(jindices, 0, n, indices.data());
     env->SetFloatArrayRegion(jcoords, 0, n * 5, coords.data());
     env->SetIntArrayRegion(jembedded, 0, n, font_embedded.data());
+    env->SetIntArrayRegion(jflags, 0, n, font_flags.data());
+    env->SetIntArrayRegion(jweights, 0, n, font_weights.data());
+    env->SetIntArrayRegion(jitalic, 0, n, font_italic.data());
+    env->SetFloatArrayRegion(jascent, 0, n, font_ascent.data());
+    env->SetFloatArrayRegion(jdescent, 0, n, font_descent.data());
     for (jsize i = 0; i < n; ++i) {
       const auto& text = texts[static_cast<size_t>(i)];
       jstring s = env->NewString(
@@ -179,22 +222,40 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
         env->SetObjectArrayElement(jfonts, i, f);
         env->DeleteLocalRef(f);
       }
+      const std::string& family = font_families[static_cast<size_t>(i)];
+      jstring fam = env->NewStringUTF(family.c_str());
+      if (fam != nullptr) {
+        env->SetObjectArrayElement(jfamilies, i, fam);
+        env->DeleteLocalRef(fam);
+      }
     }
   }
 
-  jobjectArray result = env->NewObjectArray(5, object_cls, nullptr);
+  jobjectArray result = env->NewObjectArray(11, object_cls, nullptr);
   if (result != nullptr) {
     env->SetObjectArrayElement(result, 0, jindices);
     env->SetObjectArrayElement(result, 1, jtexts);
     env->SetObjectArrayElement(result, 2, jcoords);
     env->SetObjectArrayElement(result, 3, jfonts);
     env->SetObjectArrayElement(result, 4, jembedded);
+    env->SetObjectArrayElement(result, 5, jfamilies);
+    env->SetObjectArrayElement(result, 6, jflags);
+    env->SetObjectArrayElement(result, 7, jweights);
+    env->SetObjectArrayElement(result, 8, jitalic);
+    env->SetObjectArrayElement(result, 9, jascent);
+    env->SetObjectArrayElement(result, 10, jdescent);
   }
   env->DeleteLocalRef(jindices);
   env->DeleteLocalRef(jtexts);
   env->DeleteLocalRef(jcoords);
   env->DeleteLocalRef(jfonts);
+  env->DeleteLocalRef(jfamilies);
   env->DeleteLocalRef(jembedded);
+  env->DeleteLocalRef(jflags);
+  env->DeleteLocalRef(jweights);
+  env->DeleteLocalRef(jitalic);
+  env->DeleteLocalRef(jascent);
+  env->DeleteLocalRef(jdescent);
   env->DeleteLocalRef(string_cls);
   env->DeleteLocalRef(object_cls);
   return result;
@@ -312,6 +373,7 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeSaveCopyWithOptions(
   } else if (incremental == JNI_TRUE) {
     flags = FPDF_INCREMENTAL;
   }
+  flags |= FPDF_SUBSET_NEW_FONTS;
   if (!FPDF_SaveAsCopy(entry->doc, &writer.base, flags)) return nullptr;
 
   const jsize size = static_cast<jsize>(writer.data.size());

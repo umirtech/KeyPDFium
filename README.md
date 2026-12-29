@@ -47,6 +47,11 @@ ByteRange checks). Encrypted documents can be opened with UTF-8 password bytes
 via `NativePdfium.openWithPasswordBytes`, inspected with
 `NativePdfEditor.documentSecurity`, and saved while preserving encryption by
 default or with `removeSecurity = true` for an explicit decrypted copy.
+`PdfSystemFontCatalog` and `PdfFontMatcher` provide offline system-font metadata,
+coverage checks, metric/name ranking, plus native outline similarity and
+mixed-run text replacement (`NativePdfEditor.replaceTextWithFallback`) that
+keeps the original font for covered characters and embeds a subset of the
+fallback font for missing glyphs.
 
 ## Fork patches
 

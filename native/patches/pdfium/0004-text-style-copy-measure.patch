@@ -1,0 +1,79 @@
+--- a/public/fpdf_edit.h
++++ b/public/fpdf_edit.h
+@@ -1799,6 +1799,20 @@
+ FPDFFormObj_RemoveObject(FPDF_PAGEOBJECT form_object,
+                          FPDF_PAGEOBJECT page_object);
+
++// KeyPDFium fork extension: copies font size, text state spacing/scale/matrix,
++// and text rendering mode from |src| to |dst| while keeping |dst|'s font.
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDFTextObj_CopyTextStyle(FPDF_PAGEOBJECT dst, FPDF_PAGEOBJECT src);
++
++// KeyPDFium fork extension: measures the unscaled text-space advance width of
++// |text| using |font| and the text state (size/spacing) of |style_source|.
++// Returns FALSE when |font| cannot encode every character.
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDFTextObj_MeasureTextWithFont(FPDF_PAGEOBJECT style_source,
++                                FPDF_FONT font,
++                                FPDF_WIDESTRING text,
++                                float* width);
++
+ #ifdef __cplusplus
+ }  // extern "C"
+ #endif  // __cplusplus
+--- a/fpdfsdk/fpdf_edittext.cpp
++++ b/fpdfsdk/fpdf_edittext.cpp
+@@ -918,3 +918,53 @@
+
+   return FPDFPathSegmentFromFXPathPoint(&points[index]);
+ }
++
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDFTextObj_CopyTextStyle(FPDF_PAGEOBJECT dst, FPDF_PAGEOBJECT src) {
++  CPDF_TextObject* dst_obj = CPDFTextObjectFromFPDFPageObject(dst);
++  CPDF_TextObject* src_obj = CPDFTextObjectFromFPDFPageObject(src);
++  if (!dst_obj || !src_obj) {
++    return false;
++  }
++  RetainPtr<CPDF_Font> dst_font = dst_obj->GetFont();
++  dst_obj->mutable_text_state() = src_obj->text_state();
++  dst_obj->mutable_text_state().SetFont(std::move(dst_font));
++  dst_obj->SetDirty(true);
++  return true;
++}
++
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDFTextObj_MeasureTextWithFont(FPDF_PAGEOBJECT style_source,
++                                FPDF_FONT font,
++                                FPDF_WIDESTRING text,
++                                float* width) {
++  CPDF_TextObject* src = CPDFTextObjectFromFPDFPageObject(style_source);
++  CPDF_Font* measure_font = CPDFFontFromFPDFFont(font);
++  if (!src || !measure_font || !text || !width) {
++    return false;
++  }
++  WideString wide_text = UNSAFE_BUFFERS(WideStringFromFPDFWideString(text));
++  if (wide_text.IsEmpty()) {
++    *width = 0.0f;
++    return true;
++  }
++  const float font_size = src->GetFontSize();
++  const float char_space = src->text_state().GetCharSpace();
++  const float word_space = src->text_state().GetWordSpace();
++  const CPDF_CIDFont* cid_font = measure_font->AsCIDFont();
++  float current = 0.0f;
++  for (wchar_t wc : wide_text) {
++    const uint32_t char_code = measure_font->CharCodeFromUnicode(wc);
++    if (char_code == 0 || char_code == CPDF_Font::kInvalidCharCode) {
++      return false;
++    }
++    current += measure_font->GetCharWidth(char_code) * font_size / 1000.0f;
++    if (char_code == ' ' && (!cid_font || cid_font->GetCharSize(' ') == 1)) {
++      current += word_space;
++    }
++    current += char_space;
++  }
++  *width = current;
++  return true;
++}
++

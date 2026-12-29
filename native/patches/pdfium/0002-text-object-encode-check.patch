@@ -1,12 +1,23 @@
-diff --git a/fpdfsdk/fpdf_edittext.cpp b/fpdfsdk/fpdf_edittext.cpp
-index 9a45bbd..832e1d0 100644
+--- a/public/fpdf_edit.h
++++ b/public/fpdf_edit.h
+@@ -1385,6 +1385,11 @@
+ FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
+ FPDFText_SetText(FPDF_PAGEOBJECT text_object, FPDF_WIDESTRING text);
+
++// KeyPDFium fork extension: returns TRUE when every character in |text| can be
++// encoded with the text object's current font without dropping characters.
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDFTextObj_CanEncodeText(FPDF_PAGEOBJECT text_object, FPDF_WIDESTRING text);
++
+ // Experimental API.
+ // Set the text using charcodes for a text object. If it had text, it will be
+ // replaced.
 --- a/fpdfsdk/fpdf_edittext.cpp
 +++ b/fpdfsdk/fpdf_edittext.cpp
-@@ -388,6 +388,29 @@ FPDFText_SetText(FPDF_PAGEOBJECT text_object, FPDF_WIDESTRING text) {
-   return true;
+@@ -389,6 +389,30 @@
  }
- 
-+FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
+
+ FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
 +FPDFTextObj_CanEncodeText(FPDF_PAGEOBJECT text_object,
 +                          FPDF_WIDESTRING text) {
 +  CPDF_TextObject* text_obj = CPDFTextObjectFromFPDFPageObject(text_object);
@@ -22,29 +33,15 @@ index 9a45bbd..832e1d0 100644
 +    return false;
 +  }
 +  for (wchar_t wc : wide_text) {
-+    if (font->CharCodeFromUnicode(wc) == CPDF_Font::kInvalidCharCode) {
++    const uint32_t char_code = font->CharCodeFromUnicode(wc);
++    if (char_code == 0 || char_code == CPDF_Font::kInvalidCharCode) {
 +      return false;
 +    }
 +  }
 +  return true;
 +}
 +
- FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
++FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
  FPDFText_SetCharcodes(FPDF_PAGEOBJECT text_object,
                        const uint32_t* charcodes,
-diff --git a/public/fpdf_edit.h b/public/fpdf_edit.h
-index 77fa19c..b5c3d6a 100644
---- a/public/fpdf_edit.h
-+++ b/public/fpdf_edit.h
-@@ -1385,6 +1385,11 @@ FPDFPageObj_NewTextObj(FPDF_DOCUMENT document,
- FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
- FPDFText_SetText(FPDF_PAGEOBJECT text_object, FPDF_WIDESTRING text);
- 
-+// KeyPDFium fork extension: returns TRUE when every character in |text| can be
-+// encoded with the text object's current font without dropping characters.
-+FPDF_EXPORT FPDF_BOOL FPDF_CALLCONV
-+FPDFTextObj_CanEncodeText(FPDF_PAGEOBJECT text_object, FPDF_WIDESTRING text);
-+
- // Experimental API.
- // Set the text using charcodes for a text object. If it had text, it will be
- // replaced.
+                       size_t count) {

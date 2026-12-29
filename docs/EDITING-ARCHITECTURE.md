@@ -218,7 +218,26 @@ integration agent merges and verifies.
     emits a readable unencrypted copy with the same page count;
   - KeyPDF gates restricted documents behind an owner-password prompt and offers
     "Keep password protection" by default or an explicit "Save without password".
-- Phase 2b (pending): fallback-font embedding, reflow/multiline editing,
-  complex scripts. DocMDP incremental-update policy interpretation also
-  remains a follow-up; current verification reports coverage, trailing
-  changes, and DocMDP permission without blocking edits.
+- Phase 2b (completed for existing-text fallback): font metadata, matching,
+  and mixed-run fallback embedding:
+  - `NativePdfEditor.listTextObjects` exposes family, flags, weight, italic
+    angle, ascent, and descent; `FPDFTextObj_CanEncodeText` now correctly
+    rejects char code 0 (missing glyph) instead of only `kInvalidCharCode`;
+  - fork patch `0004-text-style-copy-measure.patch` adds text style copying
+    (size, spacing, text matrix/scale, render mode) and advance measurement;
+  - `PdfSystemFontCatalog` parses TTF/OTF name/OS2/head/hhea/post/cmap tables
+    from device fonts (respecting OS/2 embedding restrictions) without loading
+    full font bodies; `PdfFontMatcher` scores coverage, name, weight, italic,
+    serif/fixed pitch flags, and vertical metrics; native
+    `fontOutlineSimilarity` compares normalized glyph outline signatures
+    (bbox, advance, contour length, area, segment count);
+  - native `replaceTextWithFallback` splits text into original-font and
+    fallback-font runs, preserves matrix/style/color/render mode, measures and
+    places runs, replaces the original object in place, and saves with
+    `FPDF_SUBSET_NEW_FONTS`; verified with Helvetica plus Roboto for Cyrillic
+    and Greek including text extraction and subset size;
+  - KeyPDF edit dialog lists ranked matching fonts after encoding failure and
+    supports user-imported TTF/OTF files.
+- Phase 2b follow-ups: paragraph reflow/multiline layout, complex-script
+  shaping, new-text fallback picker (placement still uses Helvetica), and
+  DocMDP incremental-update policy interpretation.

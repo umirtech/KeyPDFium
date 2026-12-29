@@ -30,6 +30,12 @@ object NativePdfEditor {
         val coords = raw.getOrNull(2) as? FloatArray ?: return emptyList()
         val fontNames = raw.getOrNull(3) as? Array<*> ?: return emptyList()
         val embedded = raw.getOrNull(4) as? IntArray ?: return emptyList()
+        val families = raw.getOrNull(5) as? Array<*>
+        val flags = raw.getOrNull(6) as? IntArray
+        val weights = raw.getOrNull(7) as? IntArray
+        val italics = raw.getOrNull(8) as? IntArray
+        val ascents = raw.getOrNull(9) as? FloatArray
+        val descents = raw.getOrNull(10) as? FloatArray
         val n = minOf(indices.size, texts.size, coords.size / 5, fontNames.size, embedded.size)
         if (n <= 0) return emptyList()
         val out = ArrayList<PdfTextObject>(n)
@@ -47,6 +53,12 @@ object NativePdfEditor {
                     fontSize = coords[o + 4],
                     fontName = fontNames[i] as? String ?: "",
                     fontEmbedded = embedded[i] == 1,
+                    fontFamily = families?.getOrNull(i) as? String ?: "",
+                    fontFlags = flags?.getOrNull(i) ?: -1,
+                    fontWeight = weights?.getOrNull(i) ?: -1,
+                    fontItalicAngle = italics?.getOrNull(i) ?: 0,
+                    fontAscent = ascents?.getOrNull(i) ?: 0f,
+                    fontDescent = descents?.getOrNull(i) ?: 0f,
                 )
             )
         }
@@ -86,6 +98,49 @@ object NativePdfEditor {
         } catch (t: Throwable) {
             Log.w(TAG, "replaceTextObject failed: ${t.message}")
             false
+        }
+    }
+
+    /**
+     * Replaces a text object with mixed runs: characters supported by the
+     * original font keep it, other characters use [fontData] (TTF/OTF). Style,
+     * spacing, matrix, colors, and render mode are preserved. Returns false if
+     * neither font can encode every character.
+     */
+    fun replaceTextWithFallback(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        text: String,
+        fontData: ByteArray,
+    ): Boolean {
+        if (handle == 0L || text.isEmpty() || fontData.isEmpty() || !ensure()) return false
+        return try {
+            nativeReplaceTextWithFallback(handle, page, objectIndex, text, fontData)
+        } catch (t: Throwable) {
+            Log.w(TAG, "replaceTextWithFallback failed: ${t.message}")
+            false
+        }
+    }
+
+    /**
+     * Returns a 0..1 outline similarity score between the text object's current
+     * font and [fontData] over shared sample characters, or -1 when no glyphs
+     * could be compared.
+     */
+    fun fontOutlineSimilarity(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        fontData: ByteArray,
+        sampleText: String,
+    ): Float {
+        if (handle == 0L || fontData.isEmpty() || sampleText.isEmpty() || !ensure()) return -1f
+        return try {
+            nativeFontOutlineSimilarity(handle, page, objectIndex, fontData, sampleText)
+        } catch (t: Throwable) {
+            Log.w(TAG, "fontOutlineSimilarity failed: ${t.message}")
+            -1f
         }
     }
 
@@ -491,6 +546,20 @@ object NativePdfEditor {
         text: String,
     ): Boolean
 
+    private external fun nativeFontOutlineSimilarity(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        fontData: ByteArray,
+        sampleText: String,
+    ): Float
+    private external fun nativeReplaceTextWithFallback(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        text: String,
+        fontData: ByteArray,
+    ): Boolean
     private external fun nativeSaveCopyWithOptions(
         handle: Long,
         incremental: Boolean,
