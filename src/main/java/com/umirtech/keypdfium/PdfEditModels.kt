@@ -27,6 +27,27 @@ data class PdfAnnotationInfo(
     val contents: String,
 )
 
+/** Interactive form field on a page. [annotIndex] is its page annotation index. */
+data class PdfFormField(
+    val annotIndex: Int,
+    val name: String,
+    val type: Int,
+    val value: String,
+    val flags: Int,
+)
+
+/** PDFium form field type values (public/fpdf_formfill.h). */
+object PdfFormFieldType {
+    const val UNKNOWN = 0
+    const val PUSHBUTTON = 1
+    const val CHECKBOX = 2
+    const val RADIOBUTTON = 3
+    const val COMBOBOX = 4
+    const val LISTBOX = 5
+    const val TEXTFIELD = 6
+    const val SIGNATURE = 7
+}
+
 /** PDFium annotation subtype values (public/fpdf_annot.h). */
 object PdfAnnotationSubtype {
     const val TEXT = 1

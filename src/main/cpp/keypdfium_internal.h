@@ -11,6 +11,7 @@
 #include <mutex>
 #include <vector>
 
+#include "fpdf_formfill.h"
 #include "fpdfview.h"
 
 namespace keypdfium {
@@ -20,6 +21,7 @@ extern thread_local int g_last_error;
 
 struct DocEntry {
   FPDF_DOCUMENT doc = nullptr;
+  FPDF_FORMHANDLE form = nullptr;
   std::vector<uint8_t> bytes;
 };
 

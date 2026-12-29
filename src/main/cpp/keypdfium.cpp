@@ -23,6 +23,7 @@
 #include "fpdf_annot.h"
 #include "fpdf_doc.h"
 #include "fpdf_edit.h"
+#include "fpdf_formfill.h"
 #include "fpdf_text.h"
 #include "fpdfview.h"
 #include "keypdfium_internal.h"
@@ -343,6 +344,9 @@ Java_com_umirtech_keypdfium_NativePdfium_nativeClose(JNIEnv* /*env*/,
   std::lock_guard<std::mutex> lock(g_mutex);
   auto it = g_docs.find(handle);
   if (it == g_docs.end()) return;
+  if (it->second.form != nullptr) {
+    FPDFDOC_ExitFormFillEnvironment(it->second.form);
+  }
   if (it->second.doc != nullptr) {
     FPDF_CloseDocument(it->second.doc);
   }

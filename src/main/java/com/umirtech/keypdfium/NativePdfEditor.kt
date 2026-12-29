@@ -347,6 +347,53 @@ object NativePdfEditor {
         }
     }
 
+    /** Lists interactive form fields on [page] with values and field flags. */
+    fun listFormFields(handle: Long, page: Int): List<PdfFormField> {
+        if (handle == 0L || !ensure()) return emptyList()
+        val raw = try {
+            nativeListFormFields(handle, page)
+        } catch (t: Throwable) {
+            Log.w(TAG, "listFormFields failed: ${t.message}")
+            null
+        } ?: return emptyList()
+        val indices = raw.getOrNull(0) as? IntArray ?: return emptyList()
+        val names = raw.getOrNull(1) as? Array<*> ?: return emptyList()
+        val types = raw.getOrNull(2) as? IntArray ?: return emptyList()
+        val values = raw.getOrNull(3) as? Array<*> ?: return emptyList()
+        val flags = raw.getOrNull(4) as? IntArray ?: return emptyList()
+        val n = minOf(indices.size, names.size, types.size, values.size, flags.size)
+        if (n <= 0) return emptyList()
+        val out = ArrayList<PdfFormField>(n)
+        for (i in 0 until n) {
+            out.add(
+                PdfFormField(
+                    annotIndex = indices[i],
+                    name = names[i] as? String ?: "",
+                    type = types[i],
+                    value = values[i] as? String ?: "",
+                    flags = flags[i],
+                )
+            )
+        }
+        return out
+    }
+
+    /** Sets the value of the form field at [annotIndex] and updates appearance. */
+    fun setFormFieldValue(
+        handle: Long,
+        page: Int,
+        annotIndex: Int,
+        value: String,
+    ): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeSetFormFieldValue(handle, page, annotIndex, value)
+        } catch (t: Throwable) {
+            Log.w(TAG, "setFormFieldValue failed: ${t.message}")
+            false
+        }
+    }
+
     private external fun nativeListTextObjects(
         handle: Long,
         page: Int,
@@ -467,5 +514,15 @@ object NativePdfEditor {
         handle: Long,
         page: Int,
         annotationIndex: Int,
+    ): Boolean
+    private external fun nativeListFormFields(
+        handle: Long,
+        page: Int,
+    ): Array<Any?>?
+    private external fun nativeSetFormFieldValue(
+        handle: Long,
+        page: Int,
+        annotIndex: Int,
+        value: String,
     ): Boolean
 }

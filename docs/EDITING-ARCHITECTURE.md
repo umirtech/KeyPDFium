@@ -160,8 +160,14 @@ integration agent merges and verifies.
   - create freehand ink annotations with stroke width;
   - remove annotations;
   - native smoke test verified create/save/reopen preserves annotations.
-- Phase 1c (pending): form-field editing (needs a PDFium form bridge/fork API;
-  no public direct form-value setter is exposed by PDFium).
+- Phase 1c (completed): form-field APIs with first PDFium fork patch
+  (`0001-form-field-value-api.patch`):
+  - list form fields with name/type/value/flags;
+  - set form field values with widget appearance regeneration;
+  - native smoke test opened PDFium's `text_form.pdf`, set `"Filled Value"`,
+    saved, reopened, and read the value back;
+  - form values also work through the zero-callback form-fill environment for
+    headless editing.
 - Phase 2: PDFium fork patches for robust existing-text editing.
 - Phase 3: signature verification.
 - Phase 4: KeyPDF editing UI and release.
