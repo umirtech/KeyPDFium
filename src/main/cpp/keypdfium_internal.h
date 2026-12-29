@@ -24,6 +24,7 @@ struct DocEntry {
 };
 
 void EnsureInit();
+jlong RegisterDocument(FPDF_DOCUMENT doc);
 DocEntry* FindDoc(jlong handle);
 
 }  // namespace keypdfium

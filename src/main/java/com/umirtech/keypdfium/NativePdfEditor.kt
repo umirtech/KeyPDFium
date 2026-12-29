@@ -84,6 +84,173 @@ object NativePdfEditor {
         }
     }
 
+    /** Opens a new empty in-memory PDF document. Close with [NativePdfium.close]. */
+    fun createDocument(): Long {
+        if (!ensure()) return 0L
+        return try {
+            nativeCreateDocument()
+        } catch (t: Throwable) {
+            Log.w(TAG, "createDocument failed: ${t.message}")
+            0L
+        }
+    }
+
+    /** Inserts a blank page. [index] outside 0..pageCount appends; sizes are PDF points. */
+    fun addPage(handle: Long, index: Int, width: Float, height: Float): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeAddPage(handle, index, width, height)
+        } catch (t: Throwable) {
+            Log.w(TAG, "addPage failed: ${t.message}")
+            false
+        }
+    }
+
+    fun deletePage(handle: Long, index: Int): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeDeletePage(handle, index)
+        } catch (t: Throwable) {
+            Log.w(TAG, "deletePage failed: ${t.message}")
+            false
+        }
+    }
+
+    fun movePage(handle: Long, fromIndex: Int, toIndex: Int): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeMovePage(handle, fromIndex, toIndex)
+        } catch (t: Throwable) {
+            Log.w(TAG, "movePage failed: ${t.message}")
+            false
+        }
+    }
+
+    /** [rotation] is 0, 1, 2, or 3 for 0/90/180/270 degrees clockwise. */
+    fun rotatePage(handle: Long, index: Int, rotation: Int): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeRotatePage(handle, index, rotation)
+        } catch (t: Throwable) {
+            Log.w(TAG, "rotatePage failed: ${t.message}")
+            false
+        }
+    }
+
+    /** Imports selected [pageIndices] from [srcHandle] into [destHandle]. */
+    fun importPages(
+        destHandle: Long,
+        srcHandle: Long,
+        pageIndices: IntArray,
+        insertIndex: Int,
+    ): Boolean {
+        if (destHandle == 0L || srcHandle == 0L || pageIndices.isEmpty() || !ensure()) {
+            return false
+        }
+        return try {
+            nativeImportPages(destHandle, srcHandle, pageIndices, insertIndex)
+        } catch (t: Throwable) {
+            Log.w(TAG, "importPages failed: ${t.message}")
+            false
+        }
+    }
+
+    /**
+     * Adds a text object to [page]. Coordinates are PDF user-space points
+     * (bottom-left origin). [fontName] defaults to Helvetica when blank/null.
+     */
+    fun addTextObject(
+        handle: Long,
+        page: Int,
+        text: String,
+        x: Float,
+        y: Float,
+        fontSize: Float,
+        r: Int = 0,
+        g: Int = 0,
+        b: Int = 0,
+        a: Int = 255,
+        fontName: String? = null,
+    ): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeAddTextObject(handle, page, text, fontName, x, y, fontSize, r, g, b, a)
+        } catch (t: Throwable) {
+            Log.w(TAG, "addTextObject failed: ${t.message}")
+            false
+        }
+    }
+
+    /** Adds a filled rectangle with optional stroke; values are RGBA 0..255. */
+    fun addRectObject(
+        handle: Long,
+        page: Int,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        r: Int = 0,
+        g: Int = 0,
+        b: Int = 0,
+        a: Int = 255,
+        strokeWidth: Float = 0f,
+    ): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeAddRectObject(handle, page, x, y, width, height, r, g, b, a, strokeWidth)
+        } catch (t: Throwable) {
+            Log.w(TAG, "addRectObject failed: ${t.message}")
+            false
+        }
+    }
+
+    /** Adds a JPEG image object scaled into the rectangle [x], [y], [width], [height]. */
+    fun addJpegImageObject(
+        handle: Long,
+        page: Int,
+        jpegBytes: ByteArray,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+    ): Boolean {
+        if (handle == 0L || jpegBytes.isEmpty() || !ensure()) return false
+        return try {
+            nativeAddJpegImageObject(handle, page, jpegBytes, x, y, width, height)
+        } catch (t: Throwable) {
+            Log.w(TAG, "addJpegImageObject failed: ${t.message}")
+            false
+        }
+    }
+
+    /** Removes the page object at [objectIndex] and regenerates the page. */
+    fun removeObject(handle: Long, page: Int, objectIndex: Int): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeRemoveObject(handle, page, objectIndex)
+        } catch (t: Throwable) {
+            Log.w(TAG, "removeObject failed: ${t.message}")
+            false
+        }
+    }
+
+    /** Translates the page object at [objectIndex] by [dx], [dy] PDF points. */
+    fun translateObject(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        dx: Float,
+        dy: Float,
+    ): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeTranslateObject(handle, page, objectIndex, dx, dy)
+        } catch (t: Throwable) {
+            Log.w(TAG, "translateObject failed: ${t.message}")
+            false
+        }
+    }
+
     private external fun nativeListTextObjects(
         handle: Long,
         page: Int,
@@ -100,4 +267,76 @@ object NativePdfEditor {
         handle: Long,
         incremental: Boolean,
     ): ByteArray?
+
+    private external fun nativeCreateDocument(): Long
+    private external fun nativeAddPage(
+        handle: Long,
+        pageIndex: Int,
+        width: Float,
+        height: Float,
+    ): Boolean
+    private external fun nativeDeletePage(handle: Long, pageIndex: Int): Boolean
+    private external fun nativeMovePage(
+        handle: Long,
+        fromIndex: Int,
+        toIndex: Int,
+    ): Boolean
+    private external fun nativeRotatePage(
+        handle: Long,
+        pageIndex: Int,
+        rotation: Int,
+    ): Boolean
+    private external fun nativeImportPages(
+        destHandle: Long,
+        srcHandle: Long,
+        pageIndices: IntArray,
+        insertIndex: Int,
+    ): Boolean
+    private external fun nativeAddTextObject(
+        handle: Long,
+        page: Int,
+        text: String,
+        fontName: String?,
+        x: Float,
+        y: Float,
+        fontSize: Float,
+        r: Int,
+        g: Int,
+        b: Int,
+        a: Int,
+    ): Boolean
+    private external fun nativeAddRectObject(
+        handle: Long,
+        page: Int,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        r: Int,
+        g: Int,
+        b: Int,
+        a: Int,
+        strokeWidth: Float,
+    ): Boolean
+    private external fun nativeAddJpegImageObject(
+        handle: Long,
+        page: Int,
+        jpegBytes: ByteArray,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+    ): Boolean
+    private external fun nativeRemoveObject(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+    ): Boolean
+    private external fun nativeTranslateObject(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        dx: Float,
+        dy: Float,
+    ): Boolean
 }

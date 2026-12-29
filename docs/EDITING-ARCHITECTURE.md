@@ -147,7 +147,14 @@ integration agent merges and verifies.
   - native smoke test verified create, reopen, replace `"Hello World"` with
     `"Edited Text"`, save copy, reopen, and text extraction;
   - release AAR builds successfully.
-- Phase 1 (next): page/object/annotation/form/save APIs over existing PDFium.
+- Phase 1 (completed, core page/object/save APIs):
+  - document creation and page add/delete/move/rotate/import;
+  - add text, rectangle, JPEG image objects; remove and translate objects;
+  - save full/incremental copy to bytes;
+  - 14 `NativePdfEditor` JNI exports on all four ABIs, 16 KB aligned;
+  - native smoke test verified page operations, object creation, import, save,
+    and reopen.
+- Phase 1b (next): annotation creation/removal and form-field editing APIs.
 - Phase 2: PDFium fork patches for robust existing-text editing.
 - Phase 3: signature verification.
 - Phase 4: KeyPDF editing UI and release.

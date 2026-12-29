@@ -44,6 +44,14 @@ void EnsureInit() {
 
 std::unordered_map<jlong, DocEntry> g_docs;
 
+jlong RegisterDocument(FPDF_DOCUMENT doc) {
+  const jlong id = g_next_id++;
+  DocEntry entry;
+  entry.doc = doc;
+  g_docs.emplace(id, std::move(entry));
+  return id;
+}
+
 DocEntry* FindDoc(jlong handle) {
   auto it = g_docs.find(handle);
   return it == g_docs.end() ? nullptr : &it->second;
