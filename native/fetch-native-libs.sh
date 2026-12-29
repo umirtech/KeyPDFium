@@ -31,8 +31,10 @@ trap 'rm -rf "$TMP"' EXIT
 download() {
     local name="$1"
     echo "[download] $BASE_URL/$name"
+    # Keep flags compatible with older curl versions (such as the one in
+    # JitPack's build image, which lacks --retry-connrefused).
     curl --fail --location --silent --show-error \
-        --retry 5 --retry-delay 5 --retry-connrefused \
+        --retry 5 --retry-delay 5 \
         "$BASE_URL/$name" -o "$TMP/$name"
 }
 

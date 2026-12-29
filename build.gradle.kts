@@ -49,6 +49,31 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// Never publish an AAR without the prebuilt native libraries. JitPack ignores
+// a failing before_install in some build images, so fail the Gradle publish
+// itself when any ABI is missing (fix: run native/fetch-native-libs.sh).
+val nativeAbis = listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+val verifyNativeLibs = tasks.register("verifyNativeLibs") {
+    doLast {
+        val missing = nativeAbis.filter { abi ->
+            val file = layout.projectDirectory
+                .file("src/main/jniLibs/$abi/libkeypdfium.so").asFile
+            !file.isFile || file.length() == 0L
+        }
+        if (missing.isNotEmpty()) {
+            throw GradleException(
+                "Missing prebuilt native libraries for: ${missing.joinToString()}. " +
+                    "Run native/fetch-native-libs.sh (or native/build-native.sh) first."
+            )
+        }
+    }
+}
+tasks.configureEach {
+    if (name == "preReleaseBuild") {
+        dependsOn(verifyNativeLibs)
+    }
+}
+
 afterEvaluate {
     publishing {
         publications {
