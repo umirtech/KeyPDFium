@@ -91,10 +91,20 @@ jobs:
           fi
           count="$("$nm" -D --defined-only "$so" | grep -c 'Java_com_umirtech_keypdfium_NativePdfium_')"
           if [ "$count" -lt 9 ]; then
-            echo "::error::$so exports $count JNI symbols; expected at least 9"
+            echo "::error::$so exports $count NativePdfium JNI symbols; expected at least 9"
             exit 1
           fi
-          echo "$so: $count JNI exports, 16 KB aligned"
+          editor="$("$nm" -D --defined-only "$so" | grep -c 'Java_com_umirtech_keypdfium_NativePdfEditor_' || true)"
+          if [ "$editor" -lt 20 ]; then
+            echo "::error::$so exports $editor NativePdfEditor JNI symbols; expected at least 20"
+            exit 1
+          fi
+          signatures="$("$nm" -D --defined-only "$so" | grep -c 'Java_com_umirtech_keypdfium_NativePdfSignatures_' || true)"
+          if [ "$signatures" -lt 1 ]; then
+            echo "::error::$so exports $signatures NativePdfSignatures JNI symbols; expected at least 1"
+            exit 1
+          fi
+          echo "$so: $count NativePdfium, $editor NativePdfEditor, $signatures NativePdfSignatures JNI exports, 16 KB aligned"
 
       - name: Upload ${{ matrix.abi }} library
         uses: actions/upload-artifact@v7

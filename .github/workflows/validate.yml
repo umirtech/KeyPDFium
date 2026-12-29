@@ -62,6 +62,7 @@ jobs:
             LICENSES/libtiff.txt
             LICENSES/NotoSansCJK-OFL.txt
             LICENSES/bigint-public-domain.txt
+            LICENSES/BouncyCastle-MIT.txt
           )
           for file in "${required[@]}"; do
             if [ ! -s "$file" ]; then
