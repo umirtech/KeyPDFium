@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
+#include <string>
 #include <vector>
 
 #include "fpdf_edit.h"
@@ -75,6 +76,8 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
   std::vector<jint> indices;
   std::vector<std::vector<FPDF_WCHAR>> texts;
   std::vector<jfloat> coords;
+  std::vector<std::string> font_names;
+  std::vector<jint> font_embedded;
 
   for (int i = 0; i < object_count; ++i) {
     FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, i);
@@ -114,6 +117,20 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
       font_size = 0.0f;
     }
 
+    std::string font_name;
+    int embedded = -1;
+    FPDF_FONT font = FPDFTextObj_GetFont(obj);
+    if (font != nullptr) {
+      embedded = FPDFFont_GetIsEmbedded(font);
+      const size_t name_len = FPDFFont_GetBaseFontName(font, nullptr, 0);
+      if (name_len > 1) {
+        std::vector<char> name_buf(name_len, 0);
+        if (FPDFFont_GetBaseFontName(font, name_buf.data(), name_len) > 1) {
+          font_name.assign(name_buf.data());
+        }
+      }
+    }
+
     indices.push_back(static_cast<jint>(i));
     texts.push_back(std::move(text));
     coords.push_back(bounds.left);
@@ -121,6 +138,8 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
     coords.push_back(bounds.right - bounds.left);
     coords.push_back(bounds.top - bounds.bottom);
     coords.push_back(font_size);
+    font_names.push_back(std::move(font_name));
+    font_embedded.push_back(static_cast<jint>(embedded));
   }
 
   if (text_page != nullptr) FPDFText_ClosePage(text_page);
@@ -134,13 +153,17 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
   jintArray jindices = env->NewIntArray(n);
   jobjectArray jtexts = env->NewObjectArray(n, string_cls, nullptr);
   jfloatArray jcoords = env->NewFloatArray(n * 5);
-  if (jindices == nullptr || jtexts == nullptr || jcoords == nullptr) {
+  jobjectArray jfonts = env->NewObjectArray(n, string_cls, nullptr);
+  jintArray jembedded = env->NewIntArray(n);
+  if (jindices == nullptr || jtexts == nullptr || jcoords == nullptr ||
+      jfonts == nullptr || jembedded == nullptr) {
     return nullptr;
   }
 
   if (n > 0) {
     env->SetIntArrayRegion(jindices, 0, n, indices.data());
     env->SetFloatArrayRegion(jcoords, 0, n * 5, coords.data());
+    env->SetIntArrayRegion(jembedded, 0, n, font_embedded.data());
     for (jsize i = 0; i < n; ++i) {
       const auto& text = texts[static_cast<size_t>(i)];
       jstring s = env->NewString(
@@ -150,18 +173,28 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeListTextObjects(
         env->SetObjectArrayElement(jtexts, i, s);
         env->DeleteLocalRef(s);
       }
+      const std::string& font = font_names[static_cast<size_t>(i)];
+      jstring f = env->NewStringUTF(font.c_str());
+      if (f != nullptr) {
+        env->SetObjectArrayElement(jfonts, i, f);
+        env->DeleteLocalRef(f);
+      }
     }
   }
 
-  jobjectArray result = env->NewObjectArray(3, object_cls, nullptr);
+  jobjectArray result = env->NewObjectArray(5, object_cls, nullptr);
   if (result != nullptr) {
     env->SetObjectArrayElement(result, 0, jindices);
     env->SetObjectArrayElement(result, 1, jtexts);
     env->SetObjectArrayElement(result, 2, jcoords);
+    env->SetObjectArrayElement(result, 3, jfonts);
+    env->SetObjectArrayElement(result, 4, jembedded);
   }
   env->DeleteLocalRef(jindices);
   env->DeleteLocalRef(jtexts);
   env->DeleteLocalRef(jcoords);
+  env->DeleteLocalRef(jfonts);
+  env->DeleteLocalRef(jembedded);
   env->DeleteLocalRef(string_cls);
   env->DeleteLocalRef(object_cls);
   return result;
@@ -208,10 +241,53 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeReplaceTextObject(
   }
   env->ReleaseStringChars(new_text, chars);
 
-  bool ok = FPDFText_SetText(obj, wide.data()) != 0;
+  bool ok = FPDFTextObj_CanEncodeText(obj, wide.data()) != 0;
+  if (ok) {
+    ok = FPDFText_SetText(obj, wide.data()) != 0;
+  }
   if (ok) {
     ok = FPDFPage_GenerateContent(page) != 0;
   }
+  FPDF_ClosePage(page);
+  return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_umirtech_keypdfium_NativePdfEditor_nativeCanEncodeTextObject(
+    JNIEnv* env,
+    jobject /*thiz*/,
+    jlong handle,
+    jint page_index,
+    jint object_index,
+    jstring text) {
+  if (text == nullptr) return JNI_FALSE;
+  std::lock_guard<std::mutex> lock(g_mutex);
+  EnsureInit();
+  DocEntry* entry = FindDoc(handle);
+  if (entry == nullptr) return JNI_FALSE;
+  FPDF_PAGE page = nullptr;
+  if (!LoadTextPage(entry->doc, page_index, &page)) return JNI_FALSE;
+  FPDF_PAGEOBJECT obj = nullptr;
+  const int count = FPDFPage_CountObjects(page);
+  if (object_index >= 0 && object_index < count) {
+    obj = FPDFPage_GetObject(page, object_index);
+  }
+  if (obj == nullptr || FPDFPageObj_GetType(obj) != FPDF_PAGEOBJ_TEXT) {
+    FPDF_ClosePage(page);
+    return JNI_FALSE;
+  }
+  const jsize len = env->GetStringLength(text);
+  const jchar* chars = env->GetStringChars(text, nullptr);
+  if (chars == nullptr) {
+    FPDF_ClosePage(page);
+    return JNI_FALSE;
+  }
+  std::vector<FPDF_WCHAR> wide(static_cast<size_t>(len) + 1, 0);
+  for (jsize i = 0; i < len; ++i) {
+    wide[static_cast<size_t>(i)] = static_cast<FPDF_WCHAR>(chars[i]);
+  }
+  env->ReleaseStringChars(text, chars);
+  const bool ok = FPDFTextObj_CanEncodeText(obj, wide.data()) != 0;
   FPDF_ClosePage(page);
   return ok ? JNI_TRUE : JNI_FALSE;
 }

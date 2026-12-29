@@ -28,7 +28,9 @@ object NativePdfEditor {
         val indices = raw.getOrNull(0) as? IntArray ?: return emptyList()
         val texts = raw.getOrNull(1) as? Array<*> ?: return emptyList()
         val coords = raw.getOrNull(2) as? FloatArray ?: return emptyList()
-        val n = minOf(indices.size, texts.size, coords.size / 5)
+        val fontNames = raw.getOrNull(3) as? Array<*> ?: return emptyList()
+        val embedded = raw.getOrNull(4) as? IntArray ?: return emptyList()
+        val n = minOf(indices.size, texts.size, coords.size / 5, fontNames.size, embedded.size)
         if (n <= 0) return emptyList()
         val out = ArrayList<PdfTextObject>(n)
         for (i in 0 until n) {
@@ -43,10 +45,28 @@ object NativePdfEditor {
                     width = coords[o + 2],
                     height = coords[o + 3],
                     fontSize = coords[o + 4],
+                    fontName = fontNames[i] as? String ?: "",
+                    fontEmbedded = embedded[i] == 1,
                 )
             )
         }
         return out
+    }
+
+    /** Returns true when [text] can be fully encoded by the object's font. */
+    fun canEncodeTextObject(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        text: String,
+    ): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeCanEncodeTextObject(handle, page, objectIndex, text)
+        } catch (t: Throwable) {
+            Log.w(TAG, "canEncodeTextObject failed: ${t.message}")
+            false
+        }
     }
 
     /**
@@ -400,6 +420,13 @@ object NativePdfEditor {
     ): Array<Any?>?
 
     private external fun nativeReplaceTextObject(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        text: String,
+    ): Boolean
+
+    private external fun nativeCanEncodeTextObject(
         handle: Long,
         page: Int,
         objectIndex: Int,

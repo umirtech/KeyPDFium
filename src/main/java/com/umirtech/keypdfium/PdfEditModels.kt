@@ -15,6 +15,8 @@ data class PdfTextObject(
     val width: Float,
     val height: Float,
     val fontSize: Float,
+    val fontName: String = "",
+    val fontEmbedded: Boolean = false,
 )
 
 /** Annotation rectangle in PDF user-space points with bottom-left origin. */

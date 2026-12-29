@@ -168,6 +168,13 @@ integration agent merges and verifies.
     saved, reopened, and read the value back;
   - form values also work through the zero-callback form-fill environment for
     headless editing.
-- Phase 2: PDFium fork patches for robust existing-text editing.
+- Phase 2a (completed): text-edit safety fork patch
+  (`0002-text-object-encode-check.patch`):
+  - `FPDFTextObj_CanEncodeText` validates every character against the text
+    object's font before replacement;
+  - `replaceTextObject` refuses missing glyphs instead of silently dropping
+    characters;
+  - text object listing now returns font base name and embedded status.
+- Phase 2b: fallback-font embedding, reflow/multiline editing, complex scripts.
 - Phase 3: signature verification.
 - Phase 4: KeyPDF editing UI and release.
