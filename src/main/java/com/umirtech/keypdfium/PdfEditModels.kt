@@ -35,6 +35,15 @@ data class PdfAnnotationInfo(
     val contents: String,
 )
 
+/** Image XObject on a page. */
+data class PdfImageObject(
+    val objectIndex: Int,
+    val x: Float,
+    val yBottom: Float,
+    val width: Float,
+    val height: Float,
+)
+
 /** Editable vector path object on a page. Colors are packed ARGB (non-null when painted). */
 data class PdfShapeObject(
     val objectIndex: Int,

@@ -284,4 +284,56 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeAddVectorShape(
   return generated ? static_cast<jint>(new_index) : static_cast<jint>(-1);
 }
 
+
+JNIEXPORT jobjectArray JNICALL
+Java_com_umirtech_keypdfium_NativePdfEditor_nativeListImages(
+    JNIEnv* env,
+    jobject /*thiz*/,
+    jlong handle,
+    jint page_index) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  EnsureInit();
+  DocEntry* entry = FindDoc(handle);
+  if (entry == nullptr) return nullptr;
+  FPDF_PAGE page = nullptr;
+  if (!LoadPage(entry->doc, page_index, &page)) return nullptr;
+
+  std::vector<jint> indices;
+  std::vector<jfloat> rects;
+  const int count = FPDFPage_CountObjects(page);
+  for (int i = 0; i < count; ++i) {
+    FPDF_PAGEOBJECT obj = FPDFPage_GetObject(page, i);
+    if (obj == nullptr || FPDFPageObj_GetType(obj) != FPDF_PAGEOBJ_IMAGE) {
+      continue;
+    }
+    float left = 0, bottom = 0, right = 0, top = 0;
+    if (!FPDFPageObj_GetBounds(obj, &left, &bottom, &right, &top)) continue;
+    indices.push_back(static_cast<jint>(i));
+    rects.push_back(left);
+    rects.push_back(bottom);
+    rects.push_back(right - left);
+    rects.push_back(top - bottom);
+  }
+  FPDF_ClosePage(page);
+  jclass object_cls = env->FindClass("java/lang/Object");
+  if (object_cls == nullptr) return nullptr;
+  const jsize n = static_cast<jsize>(indices.size());
+  jintArray jindices = env->NewIntArray(n);
+  jfloatArray jrects = env->NewFloatArray(n * 4);
+  if (jindices == nullptr || jrects == nullptr) return nullptr;
+  if (n > 0) {
+    env->SetIntArrayRegion(jindices, 0, n, indices.data());
+    env->SetFloatArrayRegion(jrects, 0, n * 4, rects.data());
+  }
+  jobjectArray result = env->NewObjectArray(2, object_cls, nullptr);
+  if (result != nullptr) {
+    env->SetObjectArrayElement(result, 0, jindices);
+    env->SetObjectArrayElement(result, 1, jrects);
+  }
+  env->DeleteLocalRef(jindices);
+  env->DeleteLocalRef(jrects);
+  env->DeleteLocalRef(object_cls);
+  return result;
+}
+
 }  // extern "C"

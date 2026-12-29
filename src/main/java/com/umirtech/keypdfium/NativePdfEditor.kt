@@ -459,6 +459,35 @@ object NativePdfEditor {
         }
     }
 
+    /** Lists image objects on [page] with transformed bounds. */
+    fun listImages(handle: Long, page: Int): List<PdfImageObject> {
+        if (handle == 0L || !ensure()) return emptyList()
+        val raw = try {
+            nativeListImages(handle, page)
+        } catch (t: Throwable) {
+            Log.w(TAG, "listImages failed: ${t.message}")
+            null
+        } ?: return emptyList()
+        val indices = raw.getOrNull(0) as? IntArray ?: return emptyList()
+        val rects = raw.getOrNull(1) as? FloatArray ?: return emptyList()
+        val n = minOf(indices.size, rects.size / 4)
+        if (n <= 0) return emptyList()
+        val out = ArrayList<PdfImageObject>(n)
+        for (i in 0 until n) {
+            val o = i * 4
+            out.add(
+                PdfImageObject(
+                    objectIndex = indices[i],
+                    x = rects[o],
+                    yBottom = rects[o + 1],
+                    width = rects[o + 2],
+                    height = rects[o + 3],
+                )
+            )
+        }
+        return out
+    }
+
     /** Translates the page object at [objectIndex] by [dx], [dy] PDF points. */
     fun translateObject(
         handle: Long,
@@ -727,6 +756,10 @@ object NativePdfEditor {
         page: Int,
         objectIndex: Int,
     ): Boolean
+    private external fun nativeListImages(
+        handle: Long,
+        page: Int,
+    ): Array<Any?>?
     private external fun nativeListShapes(
         handle: Long,
         page: Int,
