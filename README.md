@@ -18,7 +18,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.umirtech:KeyPDFium:1.0.0")
+    implementation("com.github.umirtech:KeyPDFium:1.1.0")
 }
 ```
 
@@ -40,7 +40,15 @@ if (NativePdfium.init()) {
 Call the API off the main thread; PDFium calls are serialized behind a global
 native lock.
 
-Public API: `NativePdfium`, `NativePdfium.OpenResult`, `PdfWord`, `PdfLink`.
+Public API: `NativePdfium`, `PdfWord`, `PdfLink`, `NativePdfEditor` (pages,
+text, objects, annotations, forms, save-as-copy), `NativePdfSignatures` and
+`PdfSignatureVerifier` (CMS/PKCS#7 verification with ByteRange checks).
+
+## Fork patches
+
+PDFium stays pinned in `native/sources.lock`; KeyPDFium's PDFium changes live
+as patch files under `native/patches/pdfium/` and are applied by
+`native/build-native.sh`. See `docs/EDITING-ARCHITECTURE.md`.
 
 ## Licensing
 

@@ -48,6 +48,10 @@ build the native library but are not part of the AAR's runtime payload.
 
 ## Gradle runtime dependencies
 
-The library's Kotlin standard library dependency is declared by the library
-POM and is not bundled inside the AAR. It is Apache-2.0; see
-`LICENSES/Apache-2.0.txt`.
+These dependencies are declared by the library POM and are not bundled inside
+the AAR.
+
+| Component | Version | License | License text |
+|---|---|---|---|
+| Kotlin standard library | 2.2.10 | Apache-2.0 | `LICENSES/Apache-2.0.txt` |
+| Bouncy Castle (bcprov-jdk18on, bcpkix-jdk18on, bcutil-jdk18on) | 1.87 | MIT | `LICENSES/BouncyCastle-MIT.txt` |

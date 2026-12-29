@@ -199,4 +199,7 @@ integration agent merges and verifies.
   coordinates and PDF user-space points (including rotated/cropped pages).
 - Phase 2b (pending): fallback-font embedding, reflow/multiline editing,
   complex scripts.
-- Phase 4b: KeyPDF editing UI and release.
+- Phase 4b (completed): KeyPDF editing UI integrated against KeyPDFium 1.1.0:
+  page rotate/delete/move/add/import, text replacement and placement with
+  glyph-encoding checks, markup and freehand ink, form filling, local
+  signature verification, and save-as-copy via the system document picker.
