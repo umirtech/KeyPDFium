@@ -43,6 +43,12 @@ android {
     }
 }
 
+dependencies {
+    implementation("org.bouncycastle:bcprov-jdk18on:1.87")
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.87")
+    testImplementation("junit:junit:4.13.2")
+}
+
 afterEvaluate {
     publishing {
         publications {

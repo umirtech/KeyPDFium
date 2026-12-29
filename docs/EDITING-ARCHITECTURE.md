@@ -181,6 +181,19 @@ integration agent merges and verifies.
   - exposes signature contents, ByteRange, SubFilter, reason, signing time,
     and DocMDP permission;
   - native extraction builds cleanly on all ABIs.
-- Phase 3b (next): CMS/PKCS#7 cryptographic verifier, certificate-chain
-  validation, ByteRange strictness, and incremental-revision coverage.
+- Phase 3b (completed): CMS/PKCS#7 cryptographic verifier
+  (`PdfSignatureVerifier`):
+  - strict four-entry ByteRange check; the gap must be the signature hex
+    contents, and ASN.1 header parsing tolerates PDF zero padding without
+    corrupting signatures whose last byte is 0x00;
+  - detached CMS signature verification with signer certificate extraction;
+  - optional local trust-root path validation via PKIX;
+  - reports cryptographic validity separately from whole-file coverage,
+    unsigned trailing changes, and ending on a `%%EOF` revision boundary;
+  - unit tests cover valid chains, wrong trust root, tampered bytes, trailing
+    updates, malformed ByteRange, and empty/forged gaps.
+- Phase 3c (next): PKCS#1 (`adbe.x509.rsa_sha1`) with `/Cert`, DocMDP
+  incremental-update policy details.
+- Phase 2b (pending): fallback-font embedding, reflow/multiline editing,
+  complex scripts.
 - Phase 4: KeyPDF editing UI and release.
