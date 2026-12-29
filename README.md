@@ -42,7 +42,8 @@ native lock.
 
 Public API: `NativePdfium`, `PdfWord`, `PdfLink`, `NativePdfEditor` (pages,
 text, objects, annotations, forms, save-as-copy), `NativePdfSignatures` and
-`PdfSignatureVerifier` (CMS/PKCS#7 verification with ByteRange checks).
+`PdfSignatureVerifier` (CMS/PKCS#7 and legacy PKCS#1 verification with
+ByteRange checks).
 
 ## Fork patches
 

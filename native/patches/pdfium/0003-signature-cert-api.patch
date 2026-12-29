@@ -1,0 +1,96 @@
+diff --git a/fpdfsdk/fpdf_signature.cpp b/fpdfsdk/fpdf_signature.cpp
+index 915e3a5..bf79b2c 100644
+--- a/fpdfsdk/fpdf_signature.cpp
++++ b/fpdfsdk/fpdf_signature.cpp
+@@ -12,6 +12,7 @@
+ #include "core/fpdfapi/parser/cpdf_array.h"
+ #include "core/fpdfapi/parser/cpdf_dictionary.h"
+ #include "core/fpdfapi/parser/cpdf_document.h"
++#include "core/fpdfapi/parser/cpdf_string.h"
+ #include "core/fxcrt/compiler_specific.h"
+ #include "core/fxcrt/numerics/safe_conversions.h"
+ #include "core/fxcrt/span.h"
+@@ -208,6 +209,59 @@ FPDFSignatureObj_GetTime(FPDF_SIGNATURE signature,
+       obj->GetString(), UNSAFE_BUFFERS(SpanFromFPDFApiArgs(buffer, length)));
+ }
+ 
++FPDF_EXPORT int FPDF_CALLCONV
++FPDFSignatureObj_GetCertCount(FPDF_SIGNATURE signature) {
++  const CPDF_Dictionary* signature_dict =
++      CPDFDictionaryFromFPDFSignature(signature);
++  if (!signature_dict) {
++    return 0;
++  }
++  RetainPtr<const CPDF_Dictionary> value_dict =
++      signature_dict->GetDictFor(pdfium::form_fields::kV);
++  if (!value_dict) {
++    return 0;
++  }
++  RetainPtr<const CPDF_Array> certs = value_dict->GetArrayFor("Cert");
++  if (certs) {
++    return static_cast<int>(certs->size());
++  }
++  return value_dict->GetStringFor("Cert") ? 1 : 0;
++}
++
++FPDF_EXPORT unsigned long FPDF_CALLCONV
++FPDFSignatureObj_GetCert(FPDF_SIGNATURE signature,
++                         int index,
++                         void* buffer,
++                         unsigned long length) {
++  if (index < 0) {
++    return 0;
++  }
++  const CPDF_Dictionary* signature_dict =
++      CPDFDictionaryFromFPDFSignature(signature);
++  if (!signature_dict) {
++    return 0;
++  }
++  RetainPtr<const CPDF_Dictionary> value_dict =
++      signature_dict->GetDictFor(pdfium::form_fields::kV);
++  if (!value_dict) {
++    return 0;
++  }
++  ByteString cert;
++  RetainPtr<const CPDF_Array> certs = value_dict->GetArrayFor("Cert");
++  if (certs) {
++    cert = certs->GetByteStringAt(static_cast<size_t>(index));
++  } else if (index == 0) {
++    RetainPtr<const CPDF_String> cert_string = value_dict->GetStringFor("Cert");
++    if (cert_string) {
++      cert = cert_string->GetString();
++    }
++  }
++  // SAFETY: required from caller.
++  auto result_span = UNSAFE_BUFFERS(SpanFromFPDFApiArgs(buffer, length));
++  fxcrt::try_spancpy(result_span, cert.span());
++  return pdfium::checked_cast<unsigned long>(cert.span().size());
++}
++
+ FPDF_EXPORT unsigned int FPDF_CALLCONV
+ FPDFSignatureObj_GetDocMDPPermission(FPDF_SIGNATURE signature) {
+   int permission = 0;
+diff --git a/public/fpdf_signature.h b/public/fpdf_signature.h
+index 9a075e5..dd0f231 100644
+--- a/public/fpdf_signature.h
++++ b/public/fpdf_signature.h
+@@ -148,6 +148,19 @@ FPDFSignatureObj_GetTime(FPDF_SIGNATURE signature,
+ FPDF_EXPORT unsigned int FPDF_CALLCONV
+ FPDFSignatureObj_GetDocMDPPermission(FPDF_SIGNATURE signature);
+ 
++// KeyPDFium fork extension: returns the number of certificates in the
++// signature dictionary's /Cert entry (0, 1, or the array length).
++FPDF_EXPORT int FPDF_CALLCONV
++FPDFSignatureObj_GetCertCount(FPDF_SIGNATURE signature);
++
++// KeyPDFium fork extension: copies the DER certificate at |index| from the
++// signature dictionary's /Cert entry. Returns the certificate size in bytes.
++FPDF_EXPORT unsigned long FPDF_CALLCONV
++FPDFSignatureObj_GetCert(FPDF_SIGNATURE signature,
++                         int index,
++                         void* buffer,
++                         unsigned long length);
++
+ #ifdef __cplusplus
+ }  // extern "C"
+ #endif  // __cplusplus

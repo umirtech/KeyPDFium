@@ -1,13 +1,17 @@
 package com.umirtech.keypdfium
 
+import java.io.ByteArrayInputStream
 import java.security.Security
+import java.security.Signature
 import java.security.cert.CertPathBuilder
 import java.security.cert.CertStore
+import java.security.cert.CertificateFactory
 import java.security.cert.CollectionCertStoreParameters
 import java.security.cert.PKIXBuilderParameters
 import java.security.cert.TrustAnchor
 import java.security.cert.X509CertSelector
 import java.security.cert.X509Certificate
+import java.security.interfaces.RSAPublicKey
 import org.bouncycastle.asn1.ASN1Primitive
 import org.bouncycastle.cert.X509CertificateHolder
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter
@@ -145,8 +149,7 @@ object PdfSignatureVerifier {
                 error = range.error,
             )
         }
-        val contents = extractCms(signature.contents)
-        if (contents.isEmpty()) {
+        if (signature.contents.all { it == 0.toByte() }) {
             return PdfSignatureVerificationResult(
                 cryptoValid = false,
                 trusted = null,
@@ -158,6 +161,13 @@ object PdfSignatureVerifier {
                 signerIssuer = null,
                 error = "Empty signature contents",
             )
+        }
+        if (signature.subFilter.startsWith("adbe.x509.", ignoreCase = true)) {
+            return verifyPkcs1(range, signature, trustRoots)
+        }
+        val contents = extractCms(signature.contents)
+        if (contents.isEmpty()) {
+            return failure(range, "Empty signature contents")
         }
         return try {
             val cms = CMSSignedData(CMSProcessableByteArray(range.signedBytes), contents)
@@ -218,6 +228,124 @@ object PdfSignatureVerifier {
         } catch (t: Throwable) {
             failure(range, t.message ?: "Signature parse failed")
         }
+    }
+
+    private fun parseCertificates(derCerts: List<ByteArray>): List<X509Certificate> {
+        val factory = try {
+            CertificateFactory.getInstance("X.509")
+        } catch (_: Throwable) {
+            return emptyList()
+        }
+        val out = ArrayList<X509Certificate>(derCerts.size)
+        for (der in derCerts) {
+            try {
+                (factory.generateCertificate(ByteArrayInputStream(der)) as? X509Certificate)?.let {
+                    out.add(it)
+                }
+            } catch (_: Throwable) {
+                // Skip malformed /Cert entries; a later valid entry can still be the signer.
+            }
+        }
+        return out
+    }
+
+    private fun unwrapOctetString(bytes: ByteArray): ByteArray? {
+        if (bytes.size < 2 || bytes[0] != 0x04.toByte()) return null
+        val first = bytes[1].toInt() and 0xFF
+        val headerLen: Int
+        val len: Long
+        if (first < 0x80) {
+            headerLen = 2
+            len = first.toLong()
+        } else {
+            val count = first and 0x7F
+            if (count !in 1..4 || bytes.size < 2 + count) return null
+            var value = 0L
+            for (i in 0 until count) {
+                value = (value shl 8) or (bytes[2 + i].toLong() and 0xFF)
+            }
+            headerLen = 2 + count
+            len = value
+        }
+        if (len < 0 || headerLen.toLong() + len > bytes.size) return null
+        return bytes.copyOfRange(headerLen, headerLen + len.toInt())
+    }
+
+    /**
+     * Verifies legacy PKCS#1 signatures (`adbe.x509.rsa_sha1`): `/Contents` is
+     * an RSA PKCS#1 v1.5 signature (optionally padded with zeros or wrapped in
+     * a DER OCTET STRING) and `/Cert` carries the signer certificate chain.
+     */
+    private fun verifyPkcs1(
+        range: ByteRangeCheck,
+        signature: PdfSignatureInfo,
+        trustRoots: Collection<X509Certificate>,
+    ): PdfSignatureVerificationResult {
+        val certs = parseCertificates(signature.certificates)
+        if (certs.isEmpty()) {
+            return failure(range, "Signature certificate missing")
+        }
+        val signer = certs.first()
+        val keyBytes = (signer.publicKey as? RSAPublicKey)?.let {
+            (it.modulus.bitLength() + 7) / 8
+        }
+        val raw = signature.contents
+        var trimmedEnd = raw.size
+        while (trimmedEnd > 0 && raw[trimmedEnd - 1] == 0.toByte()) trimmedEnd--
+        val candidates = ArrayList<ByteArray>()
+        fun addCandidate(bytes: ByteArray) {
+            if (bytes.isNotEmpty() && candidates.none { it.contentEquals(bytes) }) {
+                candidates.add(bytes)
+            }
+        }
+        fun addWithKeyLength(bytes: ByteArray) {
+            if (bytes.isEmpty()) return
+            if (keyBytes != null && bytes.size >= keyBytes) {
+                addCandidate(bytes.copyOfRange(0, keyBytes))
+            }
+            addCandidate(bytes)
+        }
+        addWithKeyLength(raw)
+        if (trimmedEnd > 0) addWithKeyLength(raw.copyOfRange(0, trimmedEnd))
+        unwrapOctetString(raw)?.let { addWithKeyLength(it) }
+        if (trimmedEnd > 0) {
+            unwrapOctetString(raw.copyOfRange(0, trimmedEnd))?.let { addWithKeyLength(it) }
+        }
+        val algorithms = listOf(
+            "SHA1withRSA", "SHA256withRSA", "SHA384withRSA", "SHA512withRSA"
+        )
+        var verified = false
+        outer@ for (candidate in candidates) {
+            for (algorithm in algorithms) {
+                try {
+                    val verifier = Signature.getInstance(algorithm, provider)
+                    verifier.initVerify(signer.publicKey)
+                    verifier.update(range.signedBytes)
+                    if (verifier.verify(candidate)) {
+                        verified = true
+                        break@outer
+                    }
+                } catch (_: Throwable) {
+                    // Try the next algorithm / candidate encoding.
+                }
+            }
+        }
+        if (!verified) {
+            return failure(range, "PKCS#1 signature verification failed")
+        }
+        val trusted = if (trustRoots.isEmpty()) null else {
+            isTrusted(signer, certs, trustRoots, provider)
+        }
+        return PdfSignatureVerificationResult(
+            cryptoValid = true,
+            trusted = trusted,
+            byteRangeValid = true,
+            coversEntireFile = range.coversEntireFile,
+            hasTrailingChanges = range.hasTrailingChanges,
+            endsAtRevisionBoundary = range.endsAtRevisionBoundary,
+            signerSubject = signer.subjectX500Principal.name,
+            signerIssuer = signer.issuerX500Principal.name,
+        )
     }
 
     private fun failure(range: ByteRangeCheck, error: String) =

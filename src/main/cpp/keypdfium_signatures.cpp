@@ -82,6 +82,8 @@ Java_com_umirtech_keypdfium_NativePdfSignatures_nativeListSignatures(
   std::vector<std::vector<FPDF_WCHAR>> reasons;
   std::vector<std::string> times;
   std::vector<jint> permissions;
+  std::vector<std::vector<uint8_t>> certificates;
+  std::vector<jint> certificate_counts;
 
   for (int i = 0; i < count; ++i) {
     FPDF_SIGNATURE sig = FPDF_GetSignatureObject(entry->doc, i);
@@ -117,6 +119,22 @@ Java_com_umirtech_keypdfium_NativePdfSignatures_nativeListSignatures(
     times.push_back(ReadAscii(env, sig, false));
     permissions.push_back(static_cast<jint>(
         FPDFSignatureObj_GetDocMDPPermission(sig)));
+
+    int cert_count = FPDFSignatureObj_GetCertCount(sig);
+    if (cert_count < 0) cert_count = 0;
+    certificate_counts.push_back(static_cast<jint>(cert_count));
+    for (int cert_index = 0; cert_index < cert_count; ++cert_index) {
+      const unsigned long cert_len =
+          FPDFSignatureObj_GetCert(sig, cert_index, nullptr, 0);
+      std::vector<uint8_t> cert;
+      if (cert_len > 0) {
+        cert.resize(cert_len);
+        const unsigned long got = FPDFSignatureObj_GetCert(
+            sig, cert_index, cert.data(), cert_len);
+        cert.resize(got);
+      }
+      certificates.push_back(std::move(cert));
+    }
   }
 
   jclass object_cls = env->FindClass("java/lang/Object");
@@ -134,12 +152,30 @@ Java_com_umirtech_keypdfium_NativePdfSignatures_nativeListSignatures(
   jobjectArray jreasons = env->NewObjectArray(n, string_cls, nullptr);
   jobjectArray jtimes = env->NewObjectArray(n, string_cls, nullptr);
   jintArray jperms = env->NewIntArray(n);
+  const jsize total_certs = static_cast<jsize>(certificates.size());
+  jobjectArray jcerts = env->NewObjectArray(total_certs, bytes_cls, nullptr);
+  jintArray jcert_counts = env->NewIntArray(n);
   if (jcontents == nullptr || jranges == nullptr || jsubs == nullptr ||
-      jreasons == nullptr || jtimes == nullptr || jperms == nullptr) {
+      jreasons == nullptr || jtimes == nullptr || jperms == nullptr ||
+      jcerts == nullptr || jcert_counts == nullptr) {
     return nullptr;
   }
   if (n > 0) {
     env->SetIntArrayRegion(jperms, 0, n, permissions.data());
+    env->SetIntArrayRegion(jcert_counts, 0, n, certificate_counts.data());
+    for (jsize i = 0; i < total_certs; ++i) {
+      const auto& cert = certificates[static_cast<size_t>(i)];
+      jbyteArray jc = env->NewByteArray(static_cast<jsize>(cert.size()));
+      if (jc != nullptr) {
+        if (!cert.empty()) {
+          env->SetByteArrayRegion(
+              jc, 0, static_cast<jsize>(cert.size()),
+              reinterpret_cast<const jbyte*>(cert.data()));
+        }
+        env->SetObjectArrayElement(jcerts, i, jc);
+        env->DeleteLocalRef(jc);
+      }
+    }
     for (jsize i = 0; i < n; ++i) {
       const auto& contents = contents_list[static_cast<size_t>(i)];
       jbyteArray jb = env->NewByteArray(static_cast<jsize>(contents.size()));
@@ -179,7 +215,7 @@ Java_com_umirtech_keypdfium_NativePdfSignatures_nativeListSignatures(
       }
     }
   }
-  jobjectArray result = env->NewObjectArray(6, object_cls, nullptr);
+  jobjectArray result = env->NewObjectArray(8, object_cls, nullptr);
   if (result != nullptr) {
     env->SetObjectArrayElement(result, 0, jcontents);
     env->SetObjectArrayElement(result, 1, jranges);
@@ -187,7 +223,11 @@ Java_com_umirtech_keypdfium_NativePdfSignatures_nativeListSignatures(
     env->SetObjectArrayElement(result, 3, jreasons);
     env->SetObjectArrayElement(result, 4, jtimes);
     env->SetObjectArrayElement(result, 5, jperms);
+    env->SetObjectArrayElement(result, 6, jcerts);
+    env->SetObjectArrayElement(result, 7, jcert_counts);
   }
+  env->DeleteLocalRef(jcerts);
+  env->DeleteLocalRef(jcert_counts);
   env->DeleteLocalRef(jcontents);
   env->DeleteLocalRef(jranges);
   env->DeleteLocalRef(jsubs);

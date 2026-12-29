@@ -179,7 +179,8 @@ integration agent merges and verifies.
 - Phase 3a (completed): signature metadata extraction
   (`NativePdfSignatures`):
   - exposes signature contents, ByteRange, SubFilter, reason, signing time,
-    and DocMDP permission;
+    DocMDP permission, and `/Cert` X.509 certificates (fork patch
+    `0003-signature-cert-api.patch`);
   - native extraction builds cleanly on all ABIs.
 - Phase 3b (completed): CMS/PKCS#7 cryptographic verifier
   (`PdfSignatureVerifier`):
@@ -192,14 +193,19 @@ integration agent merges and verifies.
     unsigned trailing changes, and ending on a `%%EOF` revision boundary;
   - unit tests cover valid chains, wrong trust root, tampered bytes, trailing
     updates, malformed ByteRange, and empty/forged gaps.
-- Phase 3c (next): PKCS#1 (`adbe.x509.rsa_sha1`) with `/Cert`, DocMDP
-  incremental-update policy details.
+- Phase 3c (completed): legacy PKCS#1 signature verification
+  (`adbe.x509.rsa_sha1` and other `adbe.x509.*` subfilters) using `/Cert`
+  certificates, key-size-aware zero padding handling, optional DER OCTET
+  STRING wrapper support, SHA-1/256/384/512 RSA attempts, and local trust
+  validation; covered by unit tests.
 - Phase 4a (completed): page geometry API (`PdfPageGeometry`) exposes page
   box, rotation, and display dimensions for mapping between editor display
   coordinates and PDF user-space points (including rotated/cropped pages).
-- Phase 2b (pending): fallback-font embedding, reflow/multiline editing,
-  complex scripts.
 - Phase 4b (completed): KeyPDF editing UI integrated against KeyPDFium 1.1.0:
   page rotate/delete/move/add/import, text replacement and placement with
   glyph-encoding checks, markup and freehand ink, form filling, local
   signature verification, and save-as-copy via the system document picker.
+- Phase 2b (pending): fallback-font embedding, reflow/multiline editing,
+  complex scripts. DocMDP incremental-update policy interpretation also
+  remains a follow-up; current verification reports coverage, trailing
+  changes, and DocMDP permission without blocking edits.

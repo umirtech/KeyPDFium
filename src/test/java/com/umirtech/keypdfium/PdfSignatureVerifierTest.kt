@@ -4,6 +4,7 @@ import java.math.BigInteger
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.Security
+import java.security.Signature
 import java.security.cert.X509Certificate
 import java.util.Date
 import org.bouncycastle.asn1.x500.X500Name
@@ -137,6 +138,98 @@ class PdfSignatureVerifierTest {
             docMdpPermission = 0,
         )
         return SignedFixture(pdf, info, caCert, otherRoot, signedContent)
+    }
+
+    private fun derOctetString(payload: ByteArray): ByteArray {
+        val len = payload.size
+        val header = when {
+            len < 0x80 -> byteArrayOf(0x04, len.toByte())
+            len < 0x100 -> byteArrayOf(0x04, 0x81.toByte(), len.toByte())
+            len < 0x10000 -> byteArrayOf(
+                0x04, 0x82.toByte(), (len shr 8).toByte(), (len and 0xFF).toByte()
+            )
+            else -> byteArrayOf(
+                0x04, 0x83.toByte(), (len shr 16).toByte(),
+                (len shr 8).toByte(), (len and 0xFF).toByte()
+            )
+        }
+        return header + payload
+    }
+
+    private fun pkcs1Fixture(octetWrapped: Boolean): SignedFixture {
+        val caKeys = keyPair()
+        val caCert = cert(
+            "CN=KeyPDF Test CA", "CN=KeyPDF Test CA",
+            caKeys.public, caKeys.private, isCa = true,
+        )
+        val otherRoot = cert(
+            "CN=Other CA", "CN=Other CA",
+            caKeys.public, caKeys.private, isCa = true,
+        )
+        val signerKeys = keyPair()
+        val signerCert = cert(
+            "CN=KeyPDF PKCS1 Signer", "CN=KeyPDF Test CA",
+            signerKeys.public, caKeys.private, isCa = false,
+        )
+        val prefix = "%PDF-1.7\n/ByteRange [0 0 0 0]\n/Contents ".toByteArray()
+        val suffix = "\n%%EOF\n".toByteArray()
+        val signedContent = prefix + suffix
+        val rawSig = Signature.getInstance("SHA1withRSA").run {
+            initSign(signerKeys.private)
+            update(signedContent)
+            sign()
+        }
+        val contents = if (octetWrapped) derOctetString(rawSig) else rawSig
+        val padded = contents + ByteArray(16)
+        val hex = padded.joinToString("") { "%02x".format(it) } + "0000"
+        val hexBytes = hex.toByteArray()
+        val range1Len = prefix.size
+        val range2Start = range1Len + 1 + hexBytes.size + 1
+        val pdf = prefix + "<".toByteArray() + hexBytes + ">".toByteArray() + suffix
+        val info = PdfSignatureInfo(
+            contents = padded,
+            byteRange = intArrayOf(0, range1Len, range2Start, pdf.size - range2Start),
+            subFilter = "adbe.x509.rsa_sha1",
+            reason = "PKCS1 test",
+            time = "D:20261229000000Z",
+            docMdpPermission = 0,
+            certificates = listOf(signerCert.encoded),
+        )
+        return SignedFixture(pdf, info, caCert, otherRoot, signedContent)
+    }
+
+    @Test
+    fun validPkcs1SignatureVerifiesWithCertAndZeroPadding() {
+        val fixture = pkcs1Fixture(octetWrapped = false)
+        val result = PdfSignatureVerifier.verify(
+            fixture.pdf, fixture.signature, listOf(fixture.caCert)
+        )
+        assertTrue(result.error, result.cryptoValid)
+        assertEquals(true, result.trusted)
+        assertTrue(result.byteRangeValid)
+        assertTrue(result.coversEntireFile)
+        assertTrue(result.endsAtRevisionBoundary)
+        assertTrue(result.signerSubject!!.contains("KeyPDF PKCS1 Signer"))
+
+        val untrustedRoot = PdfSignatureVerifier.verify(
+            fixture.pdf, fixture.signature, listOf(fixture.otherRoot)
+        )
+        assertTrue(untrustedRoot.cryptoValid)
+        assertEquals(false, untrustedRoot.trusted)
+
+        val tampered = fixture.pdf.copyOf()
+        tampered[0] = 'X'.code.toByte()
+        assertFalse(PdfSignatureVerifier.verify(tampered, fixture.signature).cryptoValid)
+    }
+
+    @Test
+    fun octetStringWrappedPkcs1SignatureVerifies() {
+        val fixture = pkcs1Fixture(octetWrapped = true)
+        val result = PdfSignatureVerifier.verify(
+            fixture.pdf, fixture.signature, listOf(fixture.caCert)
+        )
+        assertTrue(result.error, result.cryptoValid)
+        assertEquals(true, result.trusted)
     }
 
     @Test

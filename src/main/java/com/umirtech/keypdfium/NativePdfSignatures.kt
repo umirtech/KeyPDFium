@@ -10,6 +10,8 @@ data class PdfSignatureInfo(
     val reason: String,
     val time: String,
     val docMdpPermission: Int,
+    /** DER X.509 certificates from the signature dictionary /Cert entry. */
+    val certificates: List<ByteArray> = emptyList(),
 )
 
 /** Extracts PDF signature dictionaries. Verification is layered above this. */
@@ -30,10 +32,20 @@ object NativePdfSignatures {
         val reasons = raw.getOrNull(3) as? Array<*> ?: return emptyList()
         val times = raw.getOrNull(4) as? Array<*> ?: return emptyList()
         val perms = raw.getOrNull(5) as? IntArray ?: return emptyList()
+        val allCerts = raw.getOrNull(6) as? Array<*>
+        val certCounts = raw.getOrNull(7) as? IntArray
         val n = minOf(contents.size, ranges.size, subs.size, reasons.size, times.size, perms.size)
         if (n <= 0) return emptyList()
         val out = ArrayList<PdfSignatureInfo>(n)
+        var certCursor = 0
         for (i in 0 until n) {
+            val certCount = certCounts?.getOrNull(i)?.coerceAtLeast(0) ?: 0
+            val certs = ArrayList<ByteArray>(certCount)
+            repeat(certCount) { c ->
+                val cert = allCerts?.getOrNull(certCursor + c) as? ByteArray
+                if (cert != null) certs.add(cert)
+            }
+            certCursor += certCount
             out.add(
                 PdfSignatureInfo(
                     contents = contents[i] as? ByteArray ?: ByteArray(0),
@@ -42,6 +54,7 @@ object NativePdfSignatures {
                     reason = reasons[i] as? String ?: "",
                     time = times[i] as? String ?: "",
                     docMdpPermission = perms[i],
+                    certificates = certs,
                 )
             )
         }
