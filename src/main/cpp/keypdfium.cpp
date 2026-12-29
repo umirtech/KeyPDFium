@@ -25,12 +25,13 @@
 #include "fpdf_edit.h"
 #include "fpdf_text.h"
 #include "fpdfview.h"
+#include "keypdfium_internal.h"
 
 #ifndef KEYPDFIUM_PDFIUM_REVISION
 #define KEYPDFIUM_PDFIUM_REVISION "unknown"
 #endif
 
-namespace {
+namespace keypdfium {
 
 std::mutex g_mutex;
 std::once_flag g_init_once;
@@ -41,17 +42,18 @@ void EnsureInit() {
   std::call_once(g_init_once, []() { FPDF_InitLibrary(); });
 }
 
-struct DocEntry {
-  FPDF_DOCUMENT doc = nullptr;
-  std::vector<uint8_t> bytes;
-};
-
 std::unordered_map<jlong, DocEntry> g_docs;
 
 DocEntry* FindDoc(jlong handle) {
   auto it = g_docs.find(handle);
   return it == g_docs.end() ? nullptr : &it->second;
 }
+
+}  // namespace keypdfium
+
+namespace {
+
+using namespace keypdfium;
 
 // Display-space geometry: maps PDF user-space coordinates (bottom-left origin)
 // to the page image's top-left origin coordinates, honoring /CropBox origin

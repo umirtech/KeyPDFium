@@ -96,7 +96,8 @@ echo "NDK=$NDK_VER ($PREBUILT, clang $CLANG_VERSION, SDK=$SDK_BASE)"
 PDFIUM="$ROOT/third_party/pdfium"
 BUILD_ROOT="$ROOT/out"
 JNI_OUT="$ROOT/src/main/jniLibs"
-CPP="$ROOT/src/main/cpp/keypdfium.cpp"
+CPP_DIR="$ROOT/src/main/cpp"
+PATCH_DIR="$ROOT/native/patches/pdfium"
 GN="$BUILD_ROOT/gn/gn"
 NASM_BIN=""
 
@@ -125,6 +126,23 @@ ensure_tools() {
 
 ensure_sources() {
     "$ROOT/native/fetch-sources.sh"
+}
+
+apply_pdfium_patches() {
+    [ -d "$PATCH_DIR" ] || return 0
+    shopt -s nullglob
+    local patches=("$PATCH_DIR"/*.patch)
+    shopt -u nullglob
+    if [ "${#patches[@]}" -eq 0 ]; then
+        return 0
+    fi
+    for patch in "${patches[@]}"; do
+        if git -C "$PDFIUM" apply --reverse --check "$patch" >/dev/null 2>&1; then
+            continue
+        fi
+        echo "Applying PDFium fork patch: $(basename "$patch")"
+        git -C "$PDFIUM" apply "$patch"
+    done
 }
 
 setup_pdfium_layout() {
@@ -444,13 +462,15 @@ link_bridge() {
     local cc="$TC/${triple}25-clang++"
     local pdfium_rev
     pdfium_rev="$(git -C "$PDFIUM" rev-parse --short=12 HEAD)"
+    local sources=("$CPP_DIR"/*.cpp)
     echo "=== [$abi] compiling bridge + linking libpdfium.a ($(du -h "$lib" | cut -f1)) ==="
     "$cc" -shared -fPIC -O2 -DANDROID -std=c++17 \
         -DKEYPDFIUM_PDFIUM_REVISION="\"$pdfium_rev\"" \
         -fvisibility=hidden -fvisibility-inlines-hidden \
         -ffunction-sections -fdata-sections \
         -I"$PDFIUM/public" \
-        "$CPP" \
+        -I"$CPP_DIR" \
+        "${sources[@]}" \
         "$lib" \
         -Wl,--exclude-libs,ALL \
         -Wl,--gc-sections \
@@ -471,11 +491,15 @@ link_bridge() {
     if "$TC/llvm-readelf" -d "$out" | grep -E 'NEEDED.*(c\+\+_shared|modpdfium|libpdfium)'; then
         echo "ERROR: [$abi] linked against forbidden shared runtime"; exit 1
     fi
-    local jni_count
+    local jni_count editor_count
     jni_count=$("$TC/llvm-nm" -D --defined-only "$out" | grep -c 'Java_com_umirtech_keypdfium_NativePdfium_')
-    echo "[$abi] JNI symbols: $jni_count"
+    editor_count=$("$TC/llvm-nm" -D --defined-only "$out" | grep -c 'Java_com_umirtech_keypdfium_NativePdfEditor_')
+    echo "[$abi] JNI symbols: NativePdfium=$jni_count NativePdfEditor=$editor_count"
     if [ "$jni_count" -lt 9 ]; then
-        echo "ERROR: [$abi] expected 9 NativePdfium JNI exports"; exit 1
+        echo "ERROR: [$abi] expected 9+ NativePdfium JNI exports"; exit 1
+    fi
+    if [ "$editor_count" -lt 3 ]; then
+        echo "ERROR: [$abi] expected 3 NativePdfEditor JNI exports"; exit 1
     fi
     echo "=== [$abi] OK: $out ($(du -h "$out" | cut -f1)) ==="
 }
@@ -483,6 +507,7 @@ link_bridge() {
 require_host_tools
 ensure_tools
 ensure_sources
+apply_pdfium_patches
 setup_pdfium_layout
 
 ABIS="${*:-arm64-v8a armeabi-v7a x86 x86_64}"

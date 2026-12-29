@@ -1,0 +1,153 @@
+# KeyPDFium Editing Architecture
+
+This document records the implementation architecture and the robustness rules
+derived from PDF editing ecosystem research. PdfCraft is used only as a
+behavioral reference; no PdfCraft code, tests, strings, or assets are copied.
+
+## Goals
+
+- Keep KeyPDFium's existing read-only `NativePdfium` API compatible.
+- Extend KeyPDFium with real PDF editing and signature verification.
+- Save modifications as a new PDF copy by default; never overwrite originals.
+- Keep all processing local and offline.
+- Structure native code, Kotlin API, and KeyPDF UI into independently owned
+  modules so subagents can work from shallow clones.
+
+## Module boundaries
+
+### KeyPDFium native (`src/main/cpp/`)
+
+- `keypdfium.cpp`: existing read API and document handle table.
+- `keypdfium_internal.h`: shared mutex, document table access, init helper.
+- `keypdfium_edit.cpp`: edit session lifecycle and text-object spike APIs.
+- Future modules:
+  - `keypdfium_pages.cpp`
+  - `keypdfium_objects.cpp`
+  - `keypdfium_text.cpp`
+  - `keypdfium_annotations.cpp`
+  - `keypdfium_forms.cpp`
+  - `keypdfium_save.cpp`
+  - `keypdfium_signatures.cpp`
+
+Every native module serializes PDFium access on `keypdfium::g_mutex` and
+resolves document handles through `FindDoc()`.
+
+### KeyPDFium Kotlin API (`src/main/java/com/umirtech/keypdfium/`)
+
+- `NativePdfium.kt`: read API (stable).
+- `NativePdfEditor.kt`: editing API.
+- `PdfEditModels.kt`: data models shared by app layers.
+- Future:
+  - `edit/PageEditor.kt`
+  - `edit/ObjectEditor.kt`
+  - `edit/AnnotationEditor.kt`
+  - `edit/FormEditor.kt`
+  - `sign/NativePdfSignatures.kt`
+  - `sign/PdfSignatureVerifier.kt`
+
+### PDFium fork mechanism
+
+- Upstream PDFium stays pinned in `native/sources.lock`.
+- KeyPDFium-specific PDFium core changes live as patch files under
+  `native/patches/pdfium/`.
+- `native/build-native.sh` applies patches after source fetch and before the
+  GN/Ninja build.
+- Each patch file has a single feature ownership area to minimize conflicts.
+
+### KeyPDF app
+
+- `data/PdfEditRepository.kt` wraps KeyPDFium editing/saving/signature calls.
+- `feature/edit/` holds separate screens for pages, text, annotations, forms,
+  and signatures, with a shared `EditSessionViewModel`.
+
+## Robustness rules
+
+1. Copy-on-write editing: only regenerate modified pages.
+   PDFium's `FPDFPage_GenerateContent()` has known history of altering colors or
+   content on some pages, so regenerate per page and verify rendered output.
+
+2. Existing-text safety:
+   - map text objects/runs separately from Unicode strings;
+   - preserve font, size, color, matrix, and render mode when possible;
+   - use existing font glyphs where available;
+   - only use fallback fonts for missing glyphs;
+   - report unsupported characters instead of dropping them;
+   - do not rewrite whole lines with a substitute font.
+
+3. Form filling:
+   - preserve field font, color, appearance style;
+   - regenerate appearance streams only for edited fields;
+   - test embedded/custom fonts and non-ASCII values.
+
+4. Page operations:
+   - copy page resources, fonts, CMaps, annotations, links, destinations,
+     form fields, layers, and attachments correctly;
+   - test merge/extract/reorder round trips with external validators.
+
+5. Save integrity:
+   - save a new copy by default;
+   - write atomically if replacing a chosen destination;
+   - support full and incremental save modes;
+   - verify output with qpdf plus PDFium render/text extraction.
+
+6. Signature verification:
+   - validate `/ByteRange` strictly: four non-negative values, gap only for
+     `/Contents`, ends at a revision boundary;
+   - verify CMS/PKCS#7 or PKCS#1 digest and signer certificate;
+   - distinguish cryptographic validity from coverage of the current revision;
+   - analyze incremental updates after signing, including DocMDP permissions;
+   - detect unsigned trailing bytes and malformed signature fields;
+   - local trust store by default; no network requirement.
+
+7. Fuzz and corpus testing:
+   - include malformed PDFs, broken xrefs, odd fonts, encrypted files, and
+     signatures with forged ByteRanges;
+   - keep unsupported documents read-only with a clear reason.
+
+## Parallel subagent workflow
+
+Each subagent receives a shallow clone:
+
+```sh
+git clone --depth 1 --single-branch --filter=blob:none <repo> /tmp/<agent>
+```
+
+- `KeyPDF` and `KeyPDFium` clones are small.
+- Do not have every agent checkout or build full PDFium.
+- Native patch agents may use a sparse shallow clone of the PDFium fork and
+  return patch files.
+- The integration agent owns the full PDFium build workspace, applies patches,
+  builds `arm64-v8a` first, then all four ABIs, and publishes test AARs.
+
+Workstream ownership:
+- API contract and JNI common layer
+- Page operations
+- Existing-text fork patches
+- Annotations and forms
+- Save/incremental/encryption
+- Signature extraction and verification
+- KeyPDF repository/ViewModel
+- KeyPDF feature screens
+- Fixture generation and external validation
+- Integration build/release
+
+Each subagent modifies only its owned files and returns a diff/commit; the
+integration agent merges and verifies.
+
+## Phase status
+
+- Phase 0 (completed):
+  - architecture and clean-room reference rules documented;
+  - `native/patches/pdfium/` patch mechanism wired into `build-native.sh`;
+  - shared native state extracted to `keypdfium_internal.h`;
+  - `NativePdfEditor` spike API added: list text objects, replace text
+    object text, regenerate page, and save a PDF copy to bytes;
+  - all four ABIs build with `NativePdfium=10` and `NativePdfEditor=3`
+    JNI exports, 16 KB aligned, system-only NEEDED libs;
+  - native smoke test verified create, reopen, replace `"Hello World"` with
+    `"Edited Text"`, save copy, reopen, and text extraction;
+  - release AAR builds successfully.
+- Phase 1 (next): page/object/annotation/form/save APIs over existing PDFium.
+- Phase 2: PDFium fork patches for robust existing-text editing.
+- Phase 3: signature verification.
+- Phase 4: KeyPDF editing UI and release.
