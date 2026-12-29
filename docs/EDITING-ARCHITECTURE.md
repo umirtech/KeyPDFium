@@ -154,7 +154,14 @@ integration agent merges and verifies.
   - 14 `NativePdfEditor` JNI exports on all four ABIs, 16 KB aligned;
   - native smoke test verified page operations, object creation, import, save,
     and reopen.
-- Phase 1b (next): annotation creation/removal and form-field editing APIs.
+- Phase 1b (completed): annotation APIs:
+  - list annotations with subtype/rect/contents;
+  - create annotations with rect/color/contents and markup quad points;
+  - create freehand ink annotations with stroke width;
+  - remove annotations;
+  - native smoke test verified create/save/reopen preserves annotations.
+- Phase 1c (pending): form-field editing (needs a PDFium form bridge/fork API;
+  no public direct form-value setter is exposed by PDFium).
 - Phase 2: PDFium fork patches for robust existing-text editing.
 - Phase 3: signature verification.
 - Phase 4: KeyPDF editing UI and release.

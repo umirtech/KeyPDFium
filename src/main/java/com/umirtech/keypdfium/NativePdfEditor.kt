@@ -251,6 +251,102 @@ object NativePdfEditor {
         }
     }
 
+    /** Lists annotations on [page] in page order. */
+    fun listAnnotations(handle: Long, page: Int): List<PdfAnnotationInfo> {
+        if (handle == 0L || !ensure()) return emptyList()
+        val raw = try {
+            nativeListAnnotations(handle, page)
+        } catch (t: Throwable) {
+            Log.w(TAG, "listAnnotations failed: ${t.message}")
+            null
+        } ?: return emptyList()
+        val subtypes = raw.getOrNull(0) as? IntArray ?: return emptyList()
+        val rects = raw.getOrNull(1) as? FloatArray ?: return emptyList()
+        val contents = raw.getOrNull(2) as? Array<*> ?: return emptyList()
+        val n = minOf(subtypes.size, contents.size, rects.size / 4)
+        if (n <= 0) return emptyList()
+        val out = ArrayList<PdfAnnotationInfo>(n)
+        for (i in 0 until n) {
+            val o = i * 4
+            out.add(
+                PdfAnnotationInfo(
+                    subtype = subtypes[i],
+                    x = rects[o],
+                    yBottom = rects[o + 1],
+                    width = rects[o + 2],
+                    height = rects[o + 3],
+                    contents = contents[i] as? String ?: "",
+                )
+            )
+        }
+        return out
+    }
+
+    /**
+     * Creates an annotation with a rectangular bounds in PDF user-space
+     * points. Markup subtypes get matching quad points; [contents] maps to the
+     * annotation Contents entry when non-null.
+     */
+    fun addAnnotation(
+        handle: Long,
+        page: Int,
+        subtype: Int,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        r: Int = 255,
+        g: Int = 220,
+        b: Int = 0,
+        a: Int = 255,
+        contents: String? = null,
+    ): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeAddAnnotation(
+                handle, page, subtype, x, y, width, height, r, g, b, a, contents
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "addAnnotation failed: ${t.message}")
+            false
+        }
+    }
+
+    /**
+     * Adds a freehand ink annotation. [points] is x0, y0, x1, y1, ... in PDF
+     * user-space points. Returns false for fewer than two points.
+     */
+    fun addInkAnnotation(
+        handle: Long,
+        page: Int,
+        points: FloatArray,
+        r: Int = 0,
+        g: Int = 0,
+        b: Int = 0,
+        a: Int = 255,
+        strokeWidth: Float = 2f,
+    ): Boolean {
+        if (handle == 0L || points.size < 4 || points.size % 2 != 0 || !ensure()) {
+            return false
+        }
+        return try {
+            nativeAddInkAnnotation(handle, page, points, r, g, b, a, strokeWidth)
+        } catch (t: Throwable) {
+            Log.w(TAG, "addInkAnnotation failed: ${t.message}")
+            false
+        }
+    }
+
+    fun removeAnnotation(handle: Long, page: Int, annotationIndex: Int): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeRemoveAnnotation(handle, page, annotationIndex)
+        } catch (t: Throwable) {
+            Log.w(TAG, "removeAnnotation failed: ${t.message}")
+            false
+        }
+    }
+
     private external fun nativeListTextObjects(
         handle: Long,
         page: Int,
@@ -338,5 +434,38 @@ object NativePdfEditor {
         objectIndex: Int,
         dx: Float,
         dy: Float,
+    ): Boolean
+    private external fun nativeListAnnotations(
+        handle: Long,
+        page: Int,
+    ): Array<Any?>?
+    private external fun nativeAddAnnotation(
+        handle: Long,
+        page: Int,
+        subtype: Int,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        r: Int,
+        g: Int,
+        b: Int,
+        a: Int,
+        contents: String?,
+    ): Boolean
+    private external fun nativeAddInkAnnotation(
+        handle: Long,
+        page: Int,
+        points: FloatArray,
+        r: Int,
+        g: Int,
+        b: Int,
+        a: Int,
+        strokeWidth: Float,
+    ): Boolean
+    private external fun nativeRemoveAnnotation(
+        handle: Long,
+        page: Int,
+        annotationIndex: Int,
     ): Boolean
 }
