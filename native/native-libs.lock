@@ -2,4 +2,4 @@
 # Bump this when the native sources or bridge change, push native-vN, and wait
 # for the Native Libraries workflow to publish the release before tagging a
 # KeyPDFium library version for JitPack.
-native-v5
+native-v6

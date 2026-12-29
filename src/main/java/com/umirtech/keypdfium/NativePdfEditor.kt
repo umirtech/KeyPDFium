@@ -367,6 +367,98 @@ object NativePdfEditor {
         }
     }
 
+    /** Lists vector path objects on [page] with transformed bounds and style. */
+    fun listShapes(handle: Long, page: Int): List<PdfShapeObject> {
+        if (handle == 0L || !ensure()) return emptyList()
+        val raw = try {
+            nativeListShapes(handle, page)
+        } catch (t: Throwable) {
+            Log.w(TAG, "listShapes failed: ${t.message}")
+            null
+        } ?: return emptyList()
+        val indices = raw.getOrNull(0) as? IntArray ?: return emptyList()
+        val rects = raw.getOrNull(1) as? FloatArray ?: return emptyList()
+        val flags = raw.getOrNull(2) as? IntArray ?: return emptyList()
+        val fills = raw.getOrNull(3) as? IntArray ?: return emptyList()
+        val strokes = raw.getOrNull(4) as? IntArray ?: return emptyList()
+        val widths = raw.getOrNull(5) as? FloatArray ?: return emptyList()
+        val n = minOf(indices.size, rects.size / 4, flags.size, fills.size, strokes.size, widths.size)
+        if (n <= 0) return emptyList()
+        val out = ArrayList<PdfShapeObject>(n)
+        for (i in 0 until n) {
+            val o = i * 4
+            val width = rects[o + 2]
+            val height = rects[o + 3]
+            val flag = flags[i]
+            out.add(
+                PdfShapeObject(
+                    objectIndex = indices[i],
+                    x = rects[o],
+                    yBottom = rects[o + 1],
+                    width = width,
+                    height = height,
+                    fillColor = if ((flag and 1) != 0) fills[i] else null,
+                    strokeColor = if ((flag and 2) != 0) strokes[i] else null,
+                    strokeWidth = widths[i],
+                    isLine = (flag and 2) != 0 && (flag and 1) == 0 && height <= 0.01f,
+                )
+            )
+        }
+        return out
+    }
+
+    /**
+     * Replaces solid fill/stroke styling on a shape object. Pass null to remove
+     * fill or stroke. [strokeWidth] is used when [strokeArgb] is non-null.
+     */
+    fun updateShapeStyle(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        fillArgb: Int?,
+        strokeArgb: Int?,
+        strokeWidth: Float,
+    ): Boolean {
+        if (handle == 0L || !ensure()) return false
+        return try {
+            nativeUpdateShapeStyle(
+                handle, page, objectIndex,
+                fillArgb ?: -1, strokeArgb ?: -1, strokeWidth,
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "updateShapeStyle failed: ${t.message}")
+            false
+        }
+    }
+
+    /**
+     * Appends a native vector path: kind 0 rectangle, 1 ellipse, 2 line. Returns
+     * the new page object index, or -1 on failure.
+     */
+    fun addVectorShape(
+        handle: Long,
+        page: Int,
+        kind: Int,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        fillArgb: Int?,
+        strokeArgb: Int?,
+        strokeWidth: Float,
+    ): Int {
+        if (handle == 0L || !ensure()) return -1
+        return try {
+            nativeAddVectorShape(
+                handle, page, kind, x, y, width, height,
+                fillArgb ?: -1, strokeArgb ?: -1, strokeWidth,
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "addVectorShape failed: ${t.message}")
+            -1
+        }
+    }
+
     /** Translates the page object at [objectIndex] by [dx], [dy] PDF points. */
     fun translateObject(
         handle: Long,
@@ -635,6 +727,30 @@ object NativePdfEditor {
         page: Int,
         objectIndex: Int,
     ): Boolean
+    private external fun nativeListShapes(
+        handle: Long,
+        page: Int,
+    ): Array<Any?>?
+    private external fun nativeUpdateShapeStyle(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        fillArgb: Int,
+        strokeArgb: Int,
+        strokeWidth: Float,
+    ): Boolean
+    private external fun nativeAddVectorShape(
+        handle: Long,
+        page: Int,
+        kind: Int,
+        x: Float,
+        y: Float,
+        width: Float,
+        height: Float,
+        fillArgb: Int,
+        strokeArgb: Int,
+        strokeWidth: Float,
+    ): Int
     private external fun nativeTranslateObject(
         handle: Long,
         page: Int,

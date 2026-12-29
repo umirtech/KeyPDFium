@@ -35,6 +35,22 @@ data class PdfAnnotationInfo(
     val contents: String,
 )
 
+/** Editable vector path object on a page. Colors are packed ARGB (non-null when painted). */
+data class PdfShapeObject(
+    val objectIndex: Int,
+    val x: Float,
+    val yBottom: Float,
+    val width: Float,
+    val height: Float,
+    val fillColor: Int?,
+    val strokeColor: Int?,
+    val strokeWidth: Float,
+    val isLine: Boolean = false,
+) {
+    val hasFill: Boolean get() = fillColor != null
+    val hasStroke: Boolean get() = strokeColor != null
+}
+
 /** Security metadata from PDFium after opening a document. */
 data class PdfDocumentSecurity(
     val encrypted: Boolean,

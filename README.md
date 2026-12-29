@@ -51,7 +51,9 @@ default or with `removeSecurity = true` for an explicit decrypted copy.
 coverage checks, metric/name ranking, plus native outline similarity and
 mixed-run text replacement (`NativePdfEditor.replaceTextWithFallback`) that
 keeps the original font for covered characters and embeds a subset of the
-fallback font for missing glyphs.
+fallback font for missing glyphs. Vector shapes expose `listShapes`,
+`updateShapeStyle` (solid fill/stroke), and `addVectorShape` (rectangle,
+ellipse, line) alongside translate/remove page-object APIs.
 
 ## Fork patches
 

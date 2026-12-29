@@ -238,6 +238,19 @@ integration agent merges and verifies.
     and Greek including text extraction and subset size;
   - KeyPDF edit dialog lists ranked matching fonts after encoding failure and
     supports user-imported TTF/OTF files.
+- Phase 6a (completed): first vector shape editing slice:
+  - `NativePdfEditor.listShapes` enumerates path objects with bounds, solid
+    fill/stroke ARGB, draw mode, and stroke width;
+  - `updateShapeStyle` edits solid fill/stroke and stroke width;
+  - `addVectorShape` creates native rectangle, ellipse, and line paths;
+  - translation and deletion reuse the existing page-object APIs and copy-on-
+    write page regeneration;
+  - KeyPDF adds a Shapes tool with add controls, shape list/selection, fill and
+    stroke swatches, no-fill/no-stroke toggles, delete, and drag-to-move on the
+    page using `PdfEditMath.displayVectorToPdf` for rotated/cropped pages.
+- Phase 6b follow-ups: z-order controls, scale/rotate handles, path node
+  editing and Skia boolean operations, gradients/patterns, Form XObject
+  internal editing with resource copy-on-write, and multi-select/undo.
 - Phase 2b follow-ups: paragraph reflow/multiline layout, complex-script
   shaping, new-text fallback picker (placement still uses Helvetica), and
   DocMDP incremental-update policy interpretation.
