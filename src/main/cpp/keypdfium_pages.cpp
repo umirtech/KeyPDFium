@@ -94,6 +94,25 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeMovePage(
                                                           : JNI_FALSE;
 }
 
+JNIEXPORT jintArray JNICALL
+Java_com_umirtech_keypdfium_NativePdfEditor_nativeDocumentSecurity(
+    JNIEnv* env,
+    jobject /*thiz*/,
+    jlong handle) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  EnsureInit();
+  DocEntry* entry = FindDoc(handle);
+  if (entry == nullptr || entry->doc == nullptr) return nullptr;
+  const jint vals[3] = {
+      static_cast<jint>(FPDF_GetSecurityHandlerRevision(entry->doc)),
+      static_cast<jint>(FPDF_GetDocPermissions(entry->doc)),
+      static_cast<jint>(FPDF_GetDocUserPermissions(entry->doc)),
+  };
+  jintArray out = env->NewIntArray(3);
+  if (out != nullptr) env->SetIntArrayRegion(out, 0, 3, vals);
+  return out;
+}
+
 JNIEXPORT jfloatArray JNICALL
 Java_com_umirtech_keypdfium_NativePdfEditor_nativePageGeometry(
     JNIEnv* env,

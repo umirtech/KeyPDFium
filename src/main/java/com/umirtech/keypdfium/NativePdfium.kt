@@ -58,9 +58,23 @@ object NativePdfium {
      * (see ERR_*), e.g. [ERR_PASSWORD] for a locked document.
      */
     fun open(bytes: ByteArray, password: String? = null): OpenResult {
+        val utf8 = password?.toByteArray(Charsets.UTF_8)
+        return try {
+            openWithPasswordBytes(bytes, utf8)
+        } finally {
+            utf8?.fill(0)
+        }
+    }
+
+    /**
+     * Opens a PDF with a UTF-8 password byte array (empty array means the empty
+     * password, null means no password supplied). The caller keeps ownership of
+     * [passwordUtf8]; native code copies it and wipes its own temporary copy.
+     */
+    fun openWithPasswordBytes(bytes: ByteArray, passwordUtf8: ByteArray?): OpenResult {
         if (!ensure()) return OpenResult(0L, ERR_UNKNOWN)
         return try {
-            val handle = nativeOpen(bytes, password)
+            val handle = nativeOpenWithPasswordBytes(bytes, passwordUtf8)
             val error = if (handle == 0L) nativeLastError() else ERR_SUCCESS
             OpenResult(handle, error)
         } catch (t: Throwable) {
@@ -173,6 +187,10 @@ object NativePdfium {
     private external fun nativeInit(): Boolean
     private external fun nativeLastError(): Int
     private external fun nativeOpen(bytes: ByteArray, password: String?): Long
+    private external fun nativeOpenWithPasswordBytes(
+        bytes: ByteArray,
+        password: ByteArray?,
+    ): Long
     private external fun nativeClose(handle: Long)
     private external fun nativePageCount(handle: Long): Int
     private external fun nativePageSize(handle: Long, page: Int): FloatArray?

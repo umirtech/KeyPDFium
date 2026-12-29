@@ -18,7 +18,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.umirtech:KeyPDFium:1.1.0")
+    implementation("com.github.umirtech:KeyPDFium:1.2.0")
 }
 ```
 
@@ -43,7 +43,10 @@ native lock.
 Public API: `NativePdfium`, `PdfWord`, `PdfLink`, `NativePdfEditor` (pages,
 text, objects, annotations, forms, save-as-copy), `NativePdfSignatures` and
 `PdfSignatureVerifier` (CMS/PKCS#7 and legacy PKCS#1 verification with
-ByteRange checks).
+ByteRange checks). Encrypted documents can be opened with UTF-8 password bytes
+via `NativePdfium.openWithPasswordBytes`, inspected with
+`NativePdfEditor.documentSecurity`, and saved while preserving encryption by
+default or with `removeSecurity = true` for an explicit decrypted copy.
 
 ## Fork patches
 

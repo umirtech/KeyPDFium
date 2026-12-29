@@ -293,19 +293,25 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeCanEncodeTextObject(
 }
 
 JNIEXPORT jbyteArray JNICALL
-Java_com_umirtech_keypdfium_NativePdfEditor_nativeSaveCopy(
+Java_com_umirtech_keypdfium_NativePdfEditor_nativeSaveCopyWithOptions(
     JNIEnv* env,
     jobject /*thiz*/,
     jlong handle,
-    jboolean incremental) {
+    jboolean incremental,
+    jboolean remove_security) {
   std::lock_guard<std::mutex> lock(g_mutex);
   EnsureInit();
   DocEntry* entry = FindDoc(handle);
   if (entry == nullptr || entry->doc == nullptr) return nullptr;
 
   BufferWriter writer;
-  const FPDF_DWORD flags =
-      incremental == JNI_TRUE ? FPDF_INCREMENTAL : FPDF_NO_INCREMENTAL;
+  const bool remove_security_flag = remove_security == JNI_TRUE;
+  FPDF_DWORD flags = FPDF_NO_INCREMENTAL;
+  if (remove_security_flag) {
+    flags |= FPDF_REMOVE_SECURITY;
+  } else if (incremental == JNI_TRUE) {
+    flags = FPDF_INCREMENTAL;
+  }
   if (!FPDF_SaveAsCopy(entry->doc, &writer.base, flags)) return nullptr;
 
   const jsize size = static_cast<jsize>(writer.data.size());

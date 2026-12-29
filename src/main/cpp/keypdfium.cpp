@@ -140,6 +140,15 @@ bool LoadPassword(JNIEnv* env, jstring password, std::string* out, bool* present
   return true;
 }
 
+void SecureZeroString(std::string* value) {
+  if (value == nullptr) return;
+  volatile char* data = value->empty() ? nullptr : &(*value)[0];
+  for (size_t i = 0; i < value->size(); ++i) {
+    data[i] = 0;
+  }
+  value->clear();
+}
+
 void AppendUtf16(std::u16string* out, uint32_t cp) {
   if (cp == 0 || cp > 0x10FFFF) return;
   if (cp <= 0xFFFF) {
@@ -323,6 +332,57 @@ Java_com_umirtech_keypdfium_NativePdfium_nativeOpen(
   const char* pwd_ptr = has_password ? pwd.c_str() : nullptr;
   FPDF_DOCUMENT doc =
       FPDF_LoadMemDocument64(data.data(), data.size(), pwd_ptr);
+  if (doc == nullptr) {
+    g_last_error = FPDF_GetLastError();
+    return 0;
+  }
+  g_last_error = FPDF_ERR_SUCCESS;
+
+  const jlong id = g_next_id++;
+  DocEntry entry;
+  entry.doc = doc;
+  entry.bytes = std::move(data);
+  g_docs.emplace(id, std::move(entry));
+  return id;
+}
+
+JNIEXPORT jlong JNICALL
+Java_com_umirtech_keypdfium_NativePdfium_nativeOpenWithPasswordBytes(
+    JNIEnv* env,
+    jobject /*thiz*/,
+    jbyteArray bytes,
+    jbyteArray password) {
+  if (bytes == nullptr) {
+    g_last_error = FPDF_ERR_FORMAT;
+    return 0;
+  }
+  std::string pwd;
+  bool has_password = password != nullptr;
+  if (password != nullptr) {
+    const jsize pwd_len = env->GetArrayLength(password);
+    if (pwd_len > 0) {
+      pwd.resize(static_cast<size_t>(pwd_len));
+      env->GetByteArrayRegion(password, 0, pwd_len,
+                              reinterpret_cast<jbyte*>(&pwd[0]));
+    }
+  }
+
+  std::lock_guard<std::mutex> lock(g_mutex);
+  EnsureInit();
+
+  const jsize len = env->GetArrayLength(bytes);
+  if (len <= 0) {
+    SecureZeroString(&pwd);
+    g_last_error = FPDF_ERR_FORMAT;
+    return 0;
+  }
+  std::vector<uint8_t> data(static_cast<size_t>(len));
+  env->GetByteArrayRegion(bytes, 0, len, reinterpret_cast<jbyte*>(data.data()));
+
+  const char* pwd_ptr = has_password ? pwd.c_str() : nullptr;
+  FPDF_DOCUMENT doc =
+      FPDF_LoadMemDocument64(data.data(), data.size(), pwd_ptr);
+  SecureZeroString(&pwd);
   if (doc == nullptr) {
     g_last_error = FPDF_GetLastError();
     return 0;

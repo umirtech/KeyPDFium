@@ -29,6 +29,31 @@ data class PdfAnnotationInfo(
     val contents: String,
 )
 
+/** Security metadata from PDFium after opening a document. */
+data class PdfDocumentSecurity(
+    val encrypted: Boolean,
+    /** PDFium security handler revision, or -1 when not encrypted. */
+    val revision: Int,
+    /** Effective permissions (full when owner-unlocked or unencrypted). */
+    val permissions: Int,
+    /** User permissions, even when the owner password unlocked the document. */
+    val userPermissions: Int,
+    /** True when an encrypted document was opened with the owner password. */
+    val ownerUnlocked: Boolean,
+    /**
+     * True when the effective permissions allow modifying content, annotations,
+     * form fields, and assembling pages. Filling fields only is not enough for
+     * the general editor.
+     */
+    val canModify: Boolean,
+) {
+    companion object {
+        /** Modify contents, annotations, fill forms, assemble document. */
+        const val EDIT_PERMISSION_MASK = 0x8 or 0x20 or 0x100 or 0x400
+        const val PERMISSION_FULL = 0xFFFFFFFC.toInt()
+    }
+}
+
 /**
  * Page box and rotation for mapping between display-normalized coordinates
  * (top-left origin) and PDF user-space points (bottom-left origin).

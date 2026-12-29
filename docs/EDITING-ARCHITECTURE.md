@@ -205,6 +205,19 @@ integration agent merges and verifies.
   page rotate/delete/move/add/import, text replacement and placement with
   glyph-encoding checks, markup and freehand ink, form filling, local
   signature verification, and save-as-copy via the system document picker.
+- Phase 5a (completed): encrypted document editing support:
+  - `NativePdfium.openWithPasswordBytes` accepts UTF-8 password bytes and wipes
+    its native copy immediately after opening;
+  - `NativePdfEditor.documentSecurity` exposes security revision, effective and
+    user permissions, owner-unlock state, and whether editing is permitted;
+  - `NativePdfEditor.saveCopyWithOptions(..., removeSecurity)` keeps original
+    encryption and permissions by default and writes a decrypted copy only when
+    explicitly requested (`FPDF_REMOVE_SECURITY`);
+  - native spike verified R4/AES-128 and R6/AES-256 full save keeps encryption
+    and permissions, owner unlock reports full permissions, and removeSecurity
+    emits a readable unencrypted copy with the same page count;
+  - KeyPDF gates restricted documents behind an owner-password prompt and offers
+    "Keep password protection" by default or an explicit "Save without password".
 - Phase 2b (pending): fallback-font embedding, reflow/multiline editing,
   complex scripts. DocMDP incremental-update policy interpretation also
   remains a follow-up; current verification reports coverage, trailing

@@ -94,10 +94,23 @@ object NativePdfEditor {
      * true, PDFium appends an incremental update; otherwise a full copy is
      * written. Returns null on failure.
      */
-    fun saveCopy(handle: Long, incremental: Boolean = false): ByteArray? {
+    fun saveCopy(handle: Long, incremental: Boolean = false): ByteArray? =
+        saveCopyWithOptions(handle, incremental, removeSecurity = false)
+
+    /**
+     * Saves the current in-memory document to PDF bytes. Encrypted documents
+     * keep their original encryption and permissions by default. When
+     * [removeSecurity] is true, PDFium writes a decrypted copy using
+     * FPDF_REMOVE_SECURITY (incremental is ignored in that mode).
+     */
+    fun saveCopyWithOptions(
+        handle: Long,
+        incremental: Boolean = false,
+        removeSecurity: Boolean = false,
+    ): ByteArray? {
         if (handle == 0L || !ensure()) return null
         return try {
-            nativeSaveCopy(handle, incremental)
+            nativeSaveCopyWithOptions(handle, incremental, removeSecurity)
         } catch (t: Throwable) {
             Log.w(TAG, "saveCopy failed: ${t.message}")
             null
@@ -144,6 +157,30 @@ object NativePdfEditor {
             Log.w(TAG, "movePage failed: ${t.message}")
             false
         }
+    }
+
+    /** Returns encryption, permission, and owner-unlock metadata for a document. */
+    fun documentSecurity(handle: Long): PdfDocumentSecurity? {
+        if (handle == 0L || !ensure()) return null
+        val raw = try {
+            nativeDocumentSecurity(handle)
+        } catch (t: Throwable) {
+            Log.w(TAG, "documentSecurity failed: ${t.message}")
+            null
+        } ?: return null
+        if (raw.size < 3) return null
+        val encrypted = raw[0] >= 0
+        val permissions = raw[1]
+        val userPermissions = raw[2]
+        return PdfDocumentSecurity(
+            encrypted = encrypted,
+            revision = raw[0],
+            permissions = permissions,
+            userPermissions = userPermissions,
+            ownerUnlocked = encrypted && permissions != userPermissions,
+            canModify = (permissions and PdfDocumentSecurity.EDIT_PERMISSION_MASK) ==
+                PdfDocumentSecurity.EDIT_PERMISSION_MASK,
+        )
     }
 
     /** Returns page bounds, rotation, and display size for coordinate mapping. */
@@ -454,10 +491,12 @@ object NativePdfEditor {
         text: String,
     ): Boolean
 
-    private external fun nativeSaveCopy(
+    private external fun nativeSaveCopyWithOptions(
         handle: Long,
         incremental: Boolean,
+        removeSecurity: Boolean,
     ): ByteArray?
+    private external fun nativeDocumentSecurity(handle: Long): IntArray?
 
     private external fun nativeCreateDocument(): Long
     private external fun nativeAddPage(
