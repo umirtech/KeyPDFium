@@ -491,15 +491,19 @@ link_bridge() {
     if "$TC/llvm-readelf" -d "$out" | grep -E 'NEEDED.*(c\+\+_shared|modpdfium|libpdfium)'; then
         echo "ERROR: [$abi] linked against forbidden shared runtime"; exit 1
     fi
-    local jni_count editor_count
+    local jni_count editor_count signature_count
     jni_count=$("$TC/llvm-nm" -D --defined-only "$out" | grep -c 'Java_com_umirtech_keypdfium_NativePdfium_')
     editor_count=$("$TC/llvm-nm" -D --defined-only "$out" | grep -c 'Java_com_umirtech_keypdfium_NativePdfEditor_')
-    echo "[$abi] JNI symbols: NativePdfium=$jni_count NativePdfEditor=$editor_count"
+    signature_count=$("$TC/llvm-nm" -D --defined-only "$out" | grep -c 'Java_com_umirtech_keypdfium_NativePdfSignatures_')
+    echo "[$abi] JNI symbols: NativePdfium=$jni_count NativePdfEditor=$editor_count NativePdfSignatures=$signature_count"
     if [ "$jni_count" -lt 9 ]; then
         echo "ERROR: [$abi] expected 9+ NativePdfium JNI exports"; exit 1
     fi
     if [ "$editor_count" -lt 3 ]; then
-        echo "ERROR: [$abi] expected 3 NativePdfEditor JNI exports"; exit 1
+        echo "ERROR: [$abi] expected 3+ NativePdfEditor JNI exports"; exit 1
+    fi
+    if [ "$signature_count" -lt 1 ]; then
+        echo "ERROR: [$abi] expected 1+ NativePdfSignatures JNI exports"; exit 1
     fi
     echo "=== [$abi] OK: $out ($(du -h "$out" | cut -f1)) ==="
 }

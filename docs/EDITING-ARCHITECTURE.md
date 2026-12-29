@@ -176,5 +176,11 @@ integration agent merges and verifies.
     characters;
   - text object listing now returns font base name and embedded status.
 - Phase 2b: fallback-font embedding, reflow/multiline editing, complex scripts.
-- Phase 3: signature verification.
+- Phase 3a (completed): signature metadata extraction
+  (`NativePdfSignatures`):
+  - exposes signature contents, ByteRange, SubFilter, reason, signing time,
+    and DocMDP permission;
+  - native extraction builds cleanly on all ABIs.
+- Phase 3b (next): CMS/PKCS#7 cryptographic verifier, certificate-chain
+  validation, ByteRange strictness, and incremental-revision coverage.
 - Phase 4: KeyPDF editing UI and release.
