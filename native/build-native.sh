@@ -469,6 +469,7 @@ link_bridge() {
         -fvisibility=hidden -fvisibility-inlines-hidden \
         -ffunction-sections -fdata-sections \
         -I"$PDFIUM/public" \
+        -I"$PDFIUM/third_party/harfbuzz/src/src" \
         -I"$CPP_DIR" \
         "${sources[@]}" \
         "$lib" \

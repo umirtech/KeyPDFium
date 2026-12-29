@@ -18,7 +18,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.github.umirtech:KeyPDFium:1.2.0")
+    implementation("com.github.umirtech:KeyPDFium:1.3.0")
 }
 ```
 
@@ -53,7 +53,12 @@ mixed-run text replacement (`NativePdfEditor.replaceTextWithFallback`) that
 keeps the original font for covered characters and embeds a subset of the
 fallback font for missing glyphs. Vector shapes expose `listShapes`,
 `updateShapeStyle` (solid fill/stroke), and `addVectorShape` (rectangle,
-ellipse, line) alongside translate/remove page-object APIs.
+ellipse, line) alongside translate/remove page-object APIs, plus image object
+listing. `addShapedText` and `replaceTextWithShaped` use HarfBuzz to shape
+complex scripts and embed glyphs through PDFium CID fonts with generated
+ToUnicode maps. `PdfFontFingerprinter` and `PdfFontFingerprintPack` build and
+match compact offline glyph-outline fingerprints with metadata and license
+fields.
 
 ## Fork patches
 

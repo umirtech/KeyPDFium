@@ -251,6 +251,28 @@ integration agent merges and verifies.
 - Phase 6b follow-ups: z-order controls, scale/rotate handles, path node
   editing and Skia boolean operations, gradients/patterns, Form XObject
   internal editing with resource copy-on-write, and multi-select/undo.
+- Phase 7 (completed foundation): shaped text and offline font fingerprints:
+  - `NativePdfEditor.addShapedText` uses HarfBuzz shaping and
+    `FPDFText_LoadCidType2Font` with identity CID-to-GID mapping and generated
+    ToUnicode CMap; `replaceTextWithShaped` applies shaped glyphs to an
+    existing text object preserving matrix, size, fill/stroke, and render mode;
+  - native smoke test shaped Devanagari and Tamil text, rendered it, saved with
+    font subsetting (about 7 KB), reopened, and extracted Unicode;
+  - `fontGlyphMasks` / `textObjectGlyphMasks` compute compact 8x8 normalized
+    glyph-outline bitmasks for a fixed multi-script anchor set;
+  - `PdfFontFingerprinter` produces fingerprint records with family/style,
+    metrics, license/download fields, SHA-256, and anchor masks;
+    `PdfFontFingerprintPack` provides compact binary pack serialization and
+    matching without storing TTF files;
+  - KeyPDF bundles an OFL Noto Indian language font pack (Devanagari, Bengali,
+    Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam, Meetei
+    Mayek, Ol Chiki, Urdu, Latin; Regular and Bold where available) and uses
+    HarfBuzz-shaped runs for new text and complex-script replacement, with a
+    locally cached fingerprint index built offline from the bundled fonts.
+- Phase 7 follow-ups: downloadable third-party fingerprint pack hosting and
+  UI download manager, all-glyph per-font fingerprint tables for huge CJK
+  packs, optional user font import manager, and remaining script-specific
+  kerning/bidi refinements.
 - Phase 2b follow-ups: paragraph reflow/multiline layout, complex-script
   shaping, new-text fallback picker (placement still uses Helvetica), and
   DocMDP incremental-update policy interpretation.

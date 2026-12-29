@@ -101,6 +101,88 @@ object NativePdfEditor {
         }
     }
 
+    /** Computes compact 8x8 glyph outline masks for font bytes at [codepoints]. */
+    fun fontGlyphMasks(fontData: ByteArray, codepoints: IntArray): LongArray? {
+        if (fontData.isEmpty() || codepoints.isEmpty() || !ensure()) return null
+        return try {
+            nativeFontGlyphMasks(fontData, codepoints)
+        } catch (t: Throwable) {
+            Log.w(TAG, "fontGlyphMasks failed: ${t.message}")
+            null
+        }
+    }
+
+    /** Computes glyph outline masks for an existing PDF text object's font. */
+    fun textObjectGlyphMasks(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        codepoints: IntArray,
+    ): LongArray? {
+        if (handle == 0L || codepoints.isEmpty() || !ensure()) return null
+        return try {
+            nativeTextObjectGlyphMasks(handle, page, objectIndex, codepoints)
+        } catch (t: Throwable) {
+            Log.w(TAG, "textObjectGlyphMasks failed: ${t.message}")
+            null
+        }
+    }
+
+    /**
+     * Adds shaped text using HarfBuzz with the given font bytes. Returns the
+     * advance width in PDF points, or a negative value on failure.
+     */
+    fun addShapedText(
+        handle: Long,
+        page: Int,
+        text: String,
+        x: Float,
+        y: Float,
+        fontSize: Float,
+        r: Int,
+        g: Int,
+        b: Int,
+        fontData: ByteArray,
+        language: String? = null,
+        alpha: Int = 255,
+    ): Float {
+        if (handle == 0L || text.isEmpty() || fontData.isEmpty() || fontSize <= 0f || !ensure()) {
+            return -1f
+        }
+        val utf8 = text.toByteArray(Charsets.UTF_8)
+        return try {
+            nativeAddShapedText(
+                handle, page, utf8, x, y, fontSize, r, g, b, alpha, fontData, language
+            )
+        } catch (t: Throwable) {
+            Log.w(TAG, "addShapedText failed: ${t.message}")
+            -1f
+        }
+    }
+
+    /**
+     * Replaces an existing text object with HarfBuzz-shaped glyphs using
+     * [fontData], preserving position, size, matrix, fill/stroke, and render
+     * mode. Intended for complex scripts that require shaping.
+     */
+    fun replaceTextWithShaped(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        text: String,
+        fontData: ByteArray,
+        language: String? = null,
+    ): Boolean {
+        if (handle == 0L || text.isEmpty() || fontData.isEmpty() || !ensure()) return false
+        val utf8 = text.toByteArray(Charsets.UTF_8)
+        return try {
+            nativeReplaceTextWithShaped(handle, page, objectIndex, utf8, fontData, language)
+        } catch (t: Throwable) {
+            Log.w(TAG, "replaceTextWithShaped failed: ${t.message}")
+            false
+        }
+    }
+
     /**
      * Replaces a text object with mixed runs: characters supported by the
      * original font keep it, other characters use [fontData] (TTF/OTF). Style,
@@ -667,6 +749,38 @@ object NativePdfEditor {
         text: String,
     ): Boolean
 
+    private external fun nativeFontGlyphMasks(
+        fontData: ByteArray,
+        codepoints: IntArray,
+    ): LongArray?
+    private external fun nativeTextObjectGlyphMasks(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        codepoints: IntArray,
+    ): LongArray?
+    private external fun nativeReplaceTextWithShaped(
+        handle: Long,
+        page: Int,
+        objectIndex: Int,
+        utf8Text: ByteArray,
+        fontData: ByteArray,
+        language: String?,
+    ): Boolean
+    private external fun nativeAddShapedText(
+        handle: Long,
+        page: Int,
+        utf8Text: ByteArray,
+        x: Float,
+        y: Float,
+        fontSize: Float,
+        r: Int,
+        g: Int,
+        b: Int,
+        alpha: Int,
+        fontData: ByteArray,
+        language: String?,
+    ): Float
     private external fun nativeFontOutlineSimilarity(
         handle: Long,
         page: Int,
