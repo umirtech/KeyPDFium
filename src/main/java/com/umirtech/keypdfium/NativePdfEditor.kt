@@ -146,6 +146,27 @@ object NativePdfEditor {
         }
     }
 
+    /** Returns page bounds, rotation, and display size for coordinate mapping. */
+    fun pageGeometry(handle: Long, page: Int): PdfPageGeometry? {
+        if (handle == 0L || !ensure()) return null
+        val vals = try {
+            nativePageGeometry(handle, page)
+        } catch (t: Throwable) {
+            Log.w(TAG, "pageGeometry failed: ${t.message}")
+            null
+        } ?: return null
+        if (vals.size < 7) return null
+        return PdfPageGeometry(
+            rotation = vals[0].toInt().coerceIn(0, 3),
+            left = vals[1],
+            bottom = vals[2],
+            right = vals[3],
+            top = vals[4],
+            displayWidth = vals[5],
+            displayHeight = vals[6],
+        )
+    }
+
     /** [rotation] is 0, 1, 2, or 3 for 0/90/180/270 degrees clockwise. */
     fun rotatePage(handle: Long, index: Int, rotation: Int): Boolean {
         if (handle == 0L || !ensure()) return false
@@ -456,6 +477,10 @@ object NativePdfEditor {
         pageIndex: Int,
         rotation: Int,
     ): Boolean
+    private external fun nativePageGeometry(
+        handle: Long,
+        page: Int,
+    ): FloatArray?
     private external fun nativeImportPages(
         destHandle: Long,
         srcHandle: Long,

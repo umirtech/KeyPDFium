@@ -94,6 +94,47 @@ Java_com_umirtech_keypdfium_NativePdfEditor_nativeMovePage(
                                                           : JNI_FALSE;
 }
 
+JNIEXPORT jfloatArray JNICALL
+Java_com_umirtech_keypdfium_NativePdfEditor_nativePageGeometry(
+    JNIEnv* env,
+    jobject /*thiz*/,
+    jlong handle,
+    jint page_index) {
+  std::lock_guard<std::mutex> lock(g_mutex);
+  EnsureInit();
+  DocEntry* entry = FindDoc(handle);
+  if (entry == nullptr || !ValidPageIndex(entry->doc, page_index)) {
+    return nullptr;
+  }
+  FPDF_PAGE page = FPDF_LoadPage(entry->doc, page_index);
+  if (page == nullptr) return nullptr;
+
+  FS_RECTF bbox{};
+  float left = 0.0f;
+  float bottom = 0.0f;
+  float right = FPDF_GetPageWidthF(page);
+  float top = FPDF_GetPageHeightF(page);
+  if (FPDF_GetPageBoundingBox(page, &bbox)) {
+    left = bbox.left;
+    bottom = bbox.bottom;
+    right = bbox.right;
+    top = bbox.top;
+  }
+  const jfloat vals[7] = {
+      static_cast<jfloat>(FPDFPage_GetRotation(page)),
+      left,
+      bottom,
+      right,
+      top,
+      FPDF_GetPageWidthF(page),
+      FPDF_GetPageHeightF(page),
+  };
+  FPDF_ClosePage(page);
+  jfloatArray out = env->NewFloatArray(7);
+  if (out != nullptr) env->SetFloatArrayRegion(out, 0, 7, vals);
+  return out;
+}
+
 JNIEXPORT jboolean JNICALL
 Java_com_umirtech_keypdfium_NativePdfEditor_nativeRotatePage(
     JNIEnv* /*env*/,

@@ -194,6 +194,9 @@ integration agent merges and verifies.
     updates, malformed ByteRange, and empty/forged gaps.
 - Phase 3c (next): PKCS#1 (`adbe.x509.rsa_sha1`) with `/Cert`, DocMDP
   incremental-update policy details.
+- Phase 4a (completed): page geometry API (`PdfPageGeometry`) exposes page
+  box, rotation, and display dimensions for mapping between editor display
+  coordinates and PDF user-space points (including rotated/cropped pages).
 - Phase 2b (pending): fallback-font embedding, reflow/multiline editing,
   complex scripts.
-- Phase 4: KeyPDF editing UI and release.
+- Phase 4b: KeyPDF editing UI and release.

@@ -29,6 +29,22 @@ data class PdfAnnotationInfo(
     val contents: String,
 )
 
+/**
+ * Page box and rotation for mapping between display-normalized coordinates
+ * (top-left origin) and PDF user-space points (bottom-left origin).
+ */
+data class PdfPageGeometry(
+    /** 0, 1, 2, 3 for 0/90/180/270 degrees clockwise. */
+    val rotation: Int,
+    val left: Float,
+    val bottom: Float,
+    val right: Float,
+    val top: Float,
+    /** Display width/height in points after rotation. */
+    val displayWidth: Float,
+    val displayHeight: Float,
+)
+
 /** Interactive form field on a page. [annotIndex] is its page annotation index. */
 data class PdfFormField(
     val annotIndex: Int,
