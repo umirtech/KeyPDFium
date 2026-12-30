@@ -37,3 +37,6 @@ Thumbs.db
 # Local signing material
 *.jks
 *.keystore
+
+__pycache__/
+*.pyc

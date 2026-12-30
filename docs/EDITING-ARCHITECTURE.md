@@ -261,17 +261,39 @@ integration agent merges and verifies.
   - `fontGlyphMasks` / `textObjectGlyphMasks` compute compact 8x8 normalized
     glyph-outline bitmasks for a fixed multi-script anchor set;
   - `PdfFontFingerprinter` produces fingerprint records with family/style,
-    metrics, license/download fields, SHA-256, and anchor masks;
-    `PdfFontFingerprintPack` provides compact binary pack serialization and
-    matching without storing TTF files;
+    metrics, license/download fields, SHA-256, glyph count, whole-font
+    aggregate digest, and anchor masks; `PdfFontFingerprintPack` provides
+    compact signed KFP2 serialization and matching without storing TTF files.
+    Matching includes an anchor-coverage factor so fonts sharing only ASCII
+    digit glyphs cannot outrank a full script match;
+  - KFP2 packs carry a pack id, name, publisher, timestamp, key id, entry
+    list, and an optional detached 64-byte Ed25519 signature.
+    `PdfFontPackCrypto` and `PdfFontFingerprintPack.verify` support signing
+    tooling and trust-anchor verification; unsigned, unknown-key, tampered,
+    and malformed packs are rejected;
+  - `tools/font-pack-generator/generate.py` is the offline external generator
+    for large free-font collections. It uses fontTools to compute the same
+    multi-script anchor masks and whole-font aggregate digests, enforces
+    OFL/Apache/UFL license metadata plus embedding permission, and signs KFP2
+    files with an offline Ed25519 private key. The current KeyPDF trust anchor
+    is key id `03fd905901dbdc13` (public key embedded in KeyPDF's
+    `FontPackTrust`);
   - KeyPDF bundles an OFL Noto Indian language font pack (Devanagari, Bengali,
     Gurmukhi, Gujarati, Oriya, Tamil, Telugu, Kannada, Malayalam, Meetei
-    Mayek, Ol Chiki, Urdu, Latin; Regular and Bold where available) and uses
-    HarfBuzz-shaped runs for new text and complex-script replacement, with a
-    locally cached fingerprint index built offline from the bundled fonts.
-- Phase 7 follow-ups: downloadable third-party fingerprint pack hosting and
-  UI download manager, all-glyph per-font fingerprint tables for huge CJK
-  packs, optional user font import manager, and remaining script-specific
+    Mayek, Ol Chiki, Urdu, Latin; Regular and Bold where available, 25 font
+    entries) and a prebuilt signed fingerprint pack asset
+    (`font_packs/keypdf-indic-v1.kfp`, 25 entries, about 21 KB) verified with
+    the embedded trust key. KeyPDF also adds a Font packs screen to import
+    signed `.kfp` files or download packs from an explicit HTTPS URL, lists
+    verified installed packs, removes imported packs, and stores only
+    fingerprints/metadata. The editor uses HarfBuzz-shaped runs for new text
+    and complex-script replacement, and can download a matched pack's
+    permitted font only on user action after HTTPS, SHA-256, embedding
+    permission, and glyph-fingerprint checks; downloaded fonts join bundled
+    and system fonts as fallback candidates.
+- Phase 7 follow-ups: publishing hosted fingerprint packs and a curated pack
+  catalog UI, all-glyph per-font fingerprint tables for huge CJK packs,
+  optional user font import manager, and remaining script-specific
   kerning/bidi refinements.
 - Phase 2b follow-ups: paragraph reflow/multiline layout, complex-script
   shaping, new-text fallback picker (placement still uses Helvetica), and

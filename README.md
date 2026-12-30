@@ -57,8 +57,15 @@ ellipse, line) alongside translate/remove page-object APIs, plus image object
 listing. `addShapedText` and `replaceTextWithShaped` use HarfBuzz to shape
 complex scripts and embed glyphs through PDFium CID fonts with generated
 ToUnicode maps. `PdfFontFingerprinter` and `PdfFontFingerprintPack` build and
-match compact offline glyph-outline fingerprints with metadata and license
-fields.
+match compact offline glyph-outline fingerprints with metadata, license fields,
+whole-font aggregate digests, and anchor outline masks. Packs use the signed
+KFP2 format: Ed25519 signatures over the payload, verified with
+`PdfFontFingerprintPack.verify` against trusted public keys
+(`PdfFontPackCrypto` provides key generation/signing helpers for tooling).
+No TTF files are stored in packs. The Python generator under
+`tools/font-pack-generator/` builds licensed packs from font folders using
+fontTools and cryptography; the current KeyPDF release pack key id is
+`03fd905901dbdc13`.
 
 ## Fork patches
 
